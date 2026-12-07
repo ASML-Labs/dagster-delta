@@ -1,9 +1,9 @@
 [project]
 name = "dagster-unity-catalog-polars"
-version = "0.2.4"
+version = "0.2.5"
 description = "Polars Unity Catalog IO Managers for Dagster"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = [
     "dagster>=1.11,<2.0",
     "databricks-sdk>=0.40.0",
@@ -23,6 +23,7 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
 ]
 keywords = ["dagster", "polars", "io manager", "databricks", "unity catalog"]
 
@@ -57,7 +58,7 @@ exclude = [
     "node_modules",
 ]
 reportMissingImports = false
-pythonVersion = "3.9"
+pythonVersion = "3.13"
 
 [tool.ruff]
 force-exclude = true
@@ -99,8 +100,6 @@ lint.ignore = [
     "PT011",
     "ANN002",
     "ANN003",
-    "ANN101",
-    "ANN102",
     "ANN204",
     "C416",
     "TD003",
@@ -142,7 +141,7 @@ exclude = [
 line-length = 100
 
 # Assume Python 3.9
-target-version = "py310"
+target-version = "py313"
 
 [tool.ruff.lint.flake8-annotations]
 suppress-none-returning = true

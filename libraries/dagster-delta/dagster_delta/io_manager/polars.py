@@ -1,7 +1,6 @@
 import logging
 import re
 from collections.abc import Sequence
-from typing import Optional, Union
 
 from deltalake import DeltaTable
 from polars.lazyframe.opt_flags import DEFAULT_QUERY_OPT_FLAGS
@@ -31,13 +30,13 @@ from dagster_delta._handler.base import (
 from dagster_delta.io_manager.arrow import _DeltaLakePyArrowTypeHandler
 from dagster_delta.io_manager.base import BaseDeltaLakeIOManager, TableConnection
 
-PolarsTypes = Union[pl.DataFrame, pl.LazyFrame]
+PolarsTypes = pl.DataFrame | pl.LazyFrame
 
 
 class _DeltaLakePolarsTypeHandler(DeltalakeBaseArrowTypeHandler[PolarsTypes]):  # noqa: D101
     def from_arrow(  # noqa: D102
         self,
-        obj: Union[RecordBatchReader, Table],
+        obj: RecordBatchReader | Table,
         target_type: type[PolarsTypes],
     ) -> PolarsTypes:
         raise NotImplementedError
@@ -127,7 +126,7 @@ class _DeltaLakePolarsTypeHandler(DeltalakeBaseArrowTypeHandler[PolarsTypes]):  
         self,
         context: OutputContext,
         table_slice: TableSlice,
-        obj: Union[pl.DataFrame, pl.LazyFrame],
+        obj: pl.DataFrame | pl.LazyFrame,
         connection: TableConnection,
     ):
         """Writes polars frame as delta table"""
@@ -218,7 +217,7 @@ class DeltaLakePolarsIOManager(BaseDeltaLakeIOManager):
         return [_DeltaLakePolarsTypeHandler(), _DeltaLakePyArrowTypeHandler()]
 
     @staticmethod
-    def default_load_type() -> Optional[type]:
+    def default_load_type() -> type | None:
         """Grabs the default load type if no type hint is passed."""
         return pl.DataFrame
 

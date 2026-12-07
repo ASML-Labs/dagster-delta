@@ -1,6 +1,6 @@
 import logging
 from abc import abstractmethod
-from typing import Any, Generic, TypeVar, Union, cast
+from typing import Any, Generic, TypeVar, cast
 
 from arro3.core import RecordBatchReader, Table
 from arro3.core.types import ArrowArrayExportable, ArrowStreamExportable
@@ -31,22 +31,22 @@ from dagster_delta.io_manager.base import (
 
 T = TypeVar("T")
 
-ArrowTypes = Union[RecordBatchReader, Table]
+ArrowTypes = RecordBatchReader | Table
 try:
     import pyarrow as pa
 
-    ArrowTypes = Union[RecordBatchReader, Table, pa.Table, pa.RecordBatchReader]
+    ArrowTypes = RecordBatchReader | Table | pa.Table | pa.RecordBatchReader
 except ImportError:
     pass
 
 
-class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):
+class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP046
     """Base TypeHandler implementation for arrow supported libraries used to handle deltalake IO."""
 
     @abstractmethod
     def from_arrow(
         self,
-        obj: Union[ArrowStreamExportable, ArrowArrayExportable],
+        obj: ArrowStreamExportable | ArrowArrayExportable,
         target_type: type,
     ) -> T:
         """Abstract method to convert arrow to target type"""

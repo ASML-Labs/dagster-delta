@@ -1,5 +1,4 @@
 import os
-from typing import Optional
 
 import pyarrow as pa
 import pytest
@@ -25,8 +24,8 @@ def io_manager(tmp_path) -> DeltaLakePyarrowIOManager:
 
 
 class RuntimeConfig(Config):  # noqa: D101
-    mode: Optional[str] = None
-    schema_mode: Optional[str] = None
+    mode: str | None = None
+    schema_mode: str | None = None
 
 
 @op(

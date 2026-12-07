@@ -1,5 +1,5 @@
 import logging
-from typing import Any, Optional, TypeVar, Union
+from typing import Any, TypeVar
 
 from arro3.core.types import ArrowArrayExportable, ArrowStreamExportable
 from deltalake import CommitProperties, DeltaTable, WriterProperties
@@ -13,13 +13,13 @@ T = TypeVar("T")
 
 def merge_execute(
     dt: DeltaTable,
-    data: Union[ArrowStreamExportable, ArrowArrayExportable],
+    data: ArrowStreamExportable | ArrowArrayExportable,
     merge_config: MergeConfig,
-    writer_properties: Optional[WriterProperties],
-    commit_properties: Optional[CommitProperties],
-    merge_predicate_from_metadata: Optional[str],
-    merge_operations_config: Optional[MergeOperationsConfig],
-    partition_filters: Optional[list[FilterLiteralType]] = None,
+    writer_properties: WriterProperties | None,
+    commit_properties: CommitProperties | None,
+    merge_predicate_from_metadata: str | None,
+    merge_operations_config: MergeOperationsConfig | None,
+    partition_filters: list[FilterLiteralType] | None = None,
 ) -> dict[str, Any]:
     merge_type = merge_config.merge_type
     error_on_type_mismatch = merge_config.error_on_type_mismatch

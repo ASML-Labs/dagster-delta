@@ -1,5 +1,4 @@
 from datetime import date, datetime
-from typing import Optional
 
 from deltalake.table import FilterLiteralType
 
@@ -10,9 +9,9 @@ from dagster_delta.io_manager.base import (
 
 
 def create_predicate(
-    partition_filters: Optional[list[FilterLiteralType]] = None,
-    predicate_filters: Optional[str] = None,
-    target_alias: Optional[str] = None,
+    partition_filters: list[FilterLiteralType] | None = None,
+    predicate_filters: str | None = None,
+    target_alias: str | None = None,
 ) -> str:
     partition_predicates = []
 
