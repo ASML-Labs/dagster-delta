@@ -1,7 +1,6 @@
 from collections.abc import Mapping
 from typing import (
     TypeVar,
-    Union,
     cast,
 )
 
@@ -55,7 +54,7 @@ class CustomDbIOManager(DbIOManager):
 
     def _get_table_slice(
         self,
-        context: Union[OutputContext, InputContext],
+        context: OutputContext | InputContext,
         output_context: OutputContext,
     ) -> TableSlice:
         output_context_definition_metadata = output_context.definition_metadata or {}

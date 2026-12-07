@@ -1,5 +1,5 @@
 from collections.abc import Iterable, Sequence
-from typing import Optional, Union, cast
+from typing import cast
 
 try:
     from dagster._core.definitions.partitions.utils import (
@@ -19,8 +19,8 @@ from deltalake.table import FilterLiteralType
 def partition_dimensions_to_dnf(
     partition_dimensions: Iterable[TablePartitionDimension],
     table_schema: Schema,
-    date_format: Optional[dict[str, str]] = None,
-) -> Optional[list[FilterLiteralType]]:
+    date_format: dict[str, str] | None = None,
+) -> list[FilterLiteralType] | None:
     """Converts partition dimensions to dnf filters"""
     parts = []
     for partition_dimension in partition_dimensions:
@@ -61,13 +61,9 @@ def partition_dimensions_to_dnf(
 
 def _value_dnf(
     table_partition: TablePartitionDimension,
-    date_format: Optional[str] = None,
-    field_type: Optional[str] = None,
-) -> Union[
-    list[tuple[str, str, Union[int, str]]],
-    tuple[str, str, Sequence[str]],
-    tuple[str, str, str],
-]:  # noqa: ANN202
+    date_format: str | None = None,
+    field_type: str | None = None,
+) -> list[tuple[str, str, int | str]] | tuple[str, str, Sequence[str]] | tuple[str, str, str]:  # noqa: ANN202
     # ", ".join(f"'{partition}'" for partition in table_partition.partitions)  # noqa: ERA001
     if (
         isinstance(table_partition.partitions, list)
@@ -109,7 +105,7 @@ def _value_dnf(
 def _time_window_partition_dnf(
     table_partition: TablePartitionDimension,
     data_type: str,
-) -> Union[FilterLiteralType, list[FilterLiteralType]]:
+) -> FilterLiteralType | list[FilterLiteralType]:
     if isinstance(table_partition.partitions, list):
         raise Exception(
             "For date primitive we shouldn't have received a sequence[str] but a TimeWindow",
@@ -134,7 +130,7 @@ def _time_window_partition_dnf(
         return (table_partition.partition_expr, "=", start_dt)
 
 
-def _field_from_schema(field_name: str, schema: Schema) -> Optional[DeltaField]:
+def _field_from_schema(field_name: str, schema: Schema) -> DeltaField | None:
     for field in schema.fields:
         if field.name == field_name:
             return field

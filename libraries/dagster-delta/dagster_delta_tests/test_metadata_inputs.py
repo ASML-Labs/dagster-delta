@@ -50,9 +50,9 @@ def test_deltalake_io_manager_with_ops_rust_writer(tmp_path, io_manager):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-        last_action = dt.history(1)[0]
+        last_action = next(dt.history(1))
         assert last_action["userName"] == "John Doe"
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert out_df["a"].to_pylist() == result
 
         result.extend([1, 2, 3])
@@ -88,7 +88,7 @@ def test_deltalake_io_manager_with_writer_properties_in_metadata(tmp_path, io_ma
     file = dt.get_add_actions()["path"].to_pylist()[0]
     assert os.path.splitext(os.path.splitext(file)[0])[1] == ".zstd"
 
-    out_df = dt.to_pyarrow_table()
+    out_df = dt.to_pyarrow_table(engine="datafusion")
     assert out_df["a"].to_pylist() == [1, 2, 3]
 
 
@@ -122,11 +122,11 @@ def test_deltalake_io_manager_with_additional_configs(tmp_path, io_manager_with_
 
     dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
 
-    last_action = dt.history(1)[0]
+    last_action = next(dt.history(1))
     assert last_action["userName"] == "John Doe"
 
     file = dt.get_add_actions()["path"].to_pylist()[0]
     assert os.path.splitext(os.path.splitext(file)[0])[1] == ".zstd"
 
-    out_df = dt.to_pyarrow_table()
+    out_df = dt.to_pyarrow_table(engine="datafusion")
     assert out_df["a"].to_pylist() == [1, 2, 3]

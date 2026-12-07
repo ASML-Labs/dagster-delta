@@ -59,11 +59,11 @@ def test_deltalake_io_manager_with_ops(tmp_path, io_manager):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert out_df["a"].to_pylist() == [1, 2, 3]
 
         dt = DeltaTable(os.path.join(tmp_path, "add_one/result"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert out_df["a"].to_pylist() == [2, 3, 4]
 
 
@@ -86,11 +86,11 @@ def test_deltalake_io_manager_with_assets(tmp_path, io_manager):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "my_schema/b_df"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == [1, 2, 3]
 
         dt = DeltaTable(os.path.join(tmp_path, "my_schema/b_plus_one"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == [2, 3, 4]
 
 
@@ -117,11 +117,11 @@ def test_deltalake_io_manager_with_schema(tmp_path):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "custom_schema/my_df"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == [1, 2, 3]
 
         dt = DeltaTable(os.path.join(tmp_path, "custom_schema/my_df_plus_one"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == [2, 3, 4]
 
 
@@ -139,11 +139,11 @@ def test_loading_columns(tmp_path, io_manager):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "my_schema/b_df"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == [1, 2, 3]
 
         dt = DeltaTable(os.path.join(tmp_path, "my_schema/b_plus_one_columns"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == [2, 3, 4]
 
         assert out_df.shape[1] == 1
@@ -201,7 +201,7 @@ def test_time_window_partitioned_asset(tmp_path, io_manager):
     )
 
     dt = DeltaTable(os.path.join(tmp_path, "my_schema/daily_partitioned"))
-    out_df = dt.to_pyarrow_table()
+    out_df = dt.to_pyarrow_table(engine="datafusion")
     assert out_df["a"].to_pylist() == ["1", "1", "1"]
 
     materialize(
@@ -212,7 +212,7 @@ def test_time_window_partitioned_asset(tmp_path, io_manager):
     )
 
     dt.update_incremental()
-    out_df = dt.to_pyarrow_table()
+    out_df = dt.to_pyarrow_table(engine="datafusion")
     assert sorted(out_df["a"].to_pylist()) == ["1", "1", "1", "2", "2", "2"]
 
     materialize(
@@ -223,7 +223,7 @@ def test_time_window_partitioned_asset(tmp_path, io_manager):
     )
 
     dt.update_incremental()
-    out_df = dt.to_pyarrow_table()
+    out_df = dt.to_pyarrow_table(engine="datafusion")
     assert sorted(out_df["a"].to_pylist()) == ["2", "2", "2", "3", "3", "3"]
 
 
@@ -292,7 +292,7 @@ def test_static_partitioned_asset(tmp_path, io_manager):
     )
 
     dt = DeltaTable(os.path.join(tmp_path, "my_schema/static_partitioned"))
-    out_df = dt.to_pyarrow_table()
+    out_df = dt.to_pyarrow_table(engine="datafusion")
     assert out_df["a"].to_pylist() == ["1", "1", "1"]
 
     materialize(
@@ -303,7 +303,7 @@ def test_static_partitioned_asset(tmp_path, io_manager):
     )
 
     dt.update_incremental()
-    out_df = dt.to_pyarrow_table()
+    out_df = dt.to_pyarrow_table(engine="datafusion")
     assert sorted(out_df["a"].to_pylist()) == ["1", "1", "1", "2", "2", "2"]
 
     materialize(
@@ -314,7 +314,7 @@ def test_static_partitioned_asset(tmp_path, io_manager):
     )
 
     dt.update_incremental()
-    out_df = dt.to_pyarrow_table()
+    out_df = dt.to_pyarrow_table(engine="datafusion")
     assert sorted(out_df["a"].to_pylist()) == ["2", "2", "2", "3", "3", "3"]
 
 
@@ -353,7 +353,7 @@ def test_multi_partitioned_asset(tmp_path, io_manager):
     )
 
     dt = DeltaTable(os.path.join(tmp_path, "my_schema/multi_partitioned"))
-    out_df = dt.to_pyarrow_table()
+    out_df = dt.to_pyarrow_table(engine="datafusion")
     assert out_df["a"].to_pylist() == ["1", "1", "1"]
 
     materialize(
@@ -364,7 +364,7 @@ def test_multi_partitioned_asset(tmp_path, io_manager):
     )
 
     dt.update_incremental()
-    out_df = dt.to_pyarrow_table()
+    out_df = dt.to_pyarrow_table(engine="datafusion")
     assert sorted(out_df["a"].to_pylist()) == ["1", "1", "1", "2", "2", "2"]
 
     materialize(
@@ -375,7 +375,7 @@ def test_multi_partitioned_asset(tmp_path, io_manager):
     )
 
     dt.update_incremental()
-    out_df = dt.to_pyarrow_table()
+    out_df = dt.to_pyarrow_table(engine="datafusion")
     assert sorted(out_df["a"].to_pylist()) == ["1", "1", "1", "2", "2", "2", "3", "3", "3"]
 
     materialize(
@@ -386,7 +386,7 @@ def test_multi_partitioned_asset(tmp_path, io_manager):
     )
 
     dt.update_incremental()
-    out_df = dt.to_pyarrow_table()
+    out_df = dt.to_pyarrow_table(engine="datafusion")
     assert sorted(out_df["a"].to_pylist()) == ["2", "2", "2", "3", "3", "3", "4", "4", "4"]
 
 
@@ -425,7 +425,7 @@ def test_dynamic_partition(tmp_path, io_manager):
         )
 
         dt = DeltaTable(os.path.join(tmp_path, "my_schema/dynamic_partitioned"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert out_df["a"].to_pylist() == ["1", "1", "1"]
 
         instance.add_dynamic_partitions(dynamic_fruits.name, ["orange"])  # type: ignore
@@ -439,7 +439,7 @@ def test_dynamic_partition(tmp_path, io_manager):
         )
 
         dt.update_incremental()
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == ["1", "1", "1", "2", "2", "2"]
 
         materialize(
@@ -451,7 +451,7 @@ def test_dynamic_partition(tmp_path, io_manager):
         )
 
         dt.update_incremental()
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == ["2", "2", "2", "3", "3", "3"]
 
 
@@ -510,5 +510,5 @@ def test_self_dependent_asset(tmp_path, io_manager):
     )
 
     dt = DeltaTable(os.path.join(tmp_path, "my_schema/self_dependent_asset"))
-    out_df = dt.to_pyarrow_table()
+    out_df = dt.to_pyarrow_table(engine="datafusion")
     assert out_df["a"].to_pylist() == ["1", "1", "1"]

@@ -25,7 +25,7 @@ def test_resource(tmp_path):
 
     @asset
     def read_table(delta_table: DeltaTableResource):
-        res = delta_table.load().to_pyarrow_table()
+        res = delta_table.load().to_pyarrow_table(engine="datafusion")
         assert res.equals(data)
 
     materialize(
@@ -68,7 +68,7 @@ def test_resource_versioned(tmp_path):
 
     @asset
     def read_table(delta_table: DeltaTableResource):
-        res = delta_table.load().to_pyarrow_table()
+        res = delta_table.load().to_pyarrow_table(engine="datafusion")
         assert res.equals(data)
 
     materialize(

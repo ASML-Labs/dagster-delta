@@ -1,10 +1,9 @@
-import sys
 from abc import abstractmethod
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from enum import Enum
-from typing import Any, Optional, TypedDict, Union, cast
+from enum import StrEnum
+from typing import Any, TypedDict, Union, cast
 
 from dagster import InputContext, OutputContext
 from dagster._config.pythonic_config import ConfigurableIOManagerFactory
@@ -13,6 +12,8 @@ try:
     from dagster._core.definitions.partitions.utils import TimeWindow
 except ModuleNotFoundError:
     from dagster._core.definitions.time_window_partitions import TimeWindow
+
+from typing import NotRequired
 
 from dagster._core.storage.db_io_manager import (
     DbClient,
@@ -23,12 +24,6 @@ from dagster._core.storage.db_io_manager import (
 from pydantic import Field
 
 from dagster_delta._db_io_manager import CustomDbIOManager
-
-if sys.version_info >= (3, 11):
-    from typing import NotRequired
-else:
-    from typing_extensions import NotRequired
-
 from dagster_delta.config import (
     AzureConfig,
     ClientConfig,
@@ -46,7 +41,7 @@ DELTA_DATE_FORMAT = "%Y-%m-%d"
 class TableConnection:  # noqa: D101
     table_uri: str
     storage_options: dict[str, str]
-    table_config: Optional[dict[str, str]]
+    table_config: dict[str, str] | None
 
 
 class _StorageOptionsConfig(TypedDict, total=False):
@@ -56,7 +51,7 @@ class _StorageOptionsConfig(TypedDict, total=False):
     gcs: dict[str, str]
 
 
-class WriteMode(str, Enum):
+class WriteMode(StrEnum):
     """Deltalake Write mode"""
 
     error = "error"
@@ -67,7 +62,7 @@ class WriteMode(str, Enum):
     create_or_replace = "create_or_replace"
 
 
-class SchemaMode(str, Enum):
+class SchemaMode(StrEnum):
     """Deltalake schema mode"""
 
     overwrite = "overwrite"
@@ -144,12 +139,12 @@ class BaseDeltaLakeIOManager(ConfigurableIOManagerFactory):
         default=WriteMode.overwrite.value,
         description="The write mode passed to save the output.",
     )
-    schema_mode: Optional[SchemaMode] = Field(
+    schema_mode: SchemaMode | None = Field(
         default=None,
         description="If set to 'overwrite', allows replacing the schema of the table. Set to 'merge' to merge with existing schema.",
     )
 
-    merge_config: Optional[MergeConfig] = Field(
+    merge_config: MergeConfig | None = Field(
         default=None,
         description="Additional configuration for the MERGE operation.",
     )
@@ -159,30 +154,30 @@ class BaseDeltaLakeIOManager(ConfigurableIOManagerFactory):
         description="Configuration for accessing storage location.",
     )
 
-    client_options: Optional[ClientConfig] = Field(
+    client_options: ClientConfig | None = Field(
         default=None,
         description="Additional configuration passed to http client.",
     )
 
-    table_config: Optional[dict[str, str]] = Field(
+    table_config: dict[str, str] | None = Field(
         default=None,
         description="Additional config and metadata added to table on creation.",
     )
 
-    schema_: Optional[str] = Field(
+    schema_: str | None = Field(
         default=None,
         alias="schema",
         description="Name of the schema to use.",
     )  # schema is a reserved word for pydantic
-    writer_properties: Optional[dict[str, str]] = Field(
+    writer_properties: dict[str, str] | None = Field(
         default=None,
         description="Writer properties passed to the rust engine writer.",
     )
-    commit_properties: Optional[dict[str, Any]] = Field(
+    commit_properties: dict[str, Any] | None = Field(
         default=None,
         description="Commit properties, Controls the behaviour of the commit.",
     )
-    parquet_read_options: Optional[dict[str, Any]] = Field(
+    parquet_read_options: dict[str, Any] | None = Field(
         default=None,
         description="Parquet read options, to be passed to pyarrow.",
     )
@@ -193,7 +188,7 @@ class BaseDeltaLakeIOManager(ConfigurableIOManagerFactory):
         ...
 
     @staticmethod
-    def default_load_type() -> Optional[type]:  # noqa: D102
+    def default_load_type() -> type | None:  # noqa: D102
         return None
 
     def create_io_manager(self, context) -> CustomDbIOManager:  # noqa: D102, ANN001, ARG002
@@ -243,7 +238,7 @@ class DeltaLakeDbClient(DbClient):  # noqa: D101
     @staticmethod
     @contextmanager
     def connect(  # noqa: D102
-        context: Union[OutputContext, InputContext],
+        context: OutputContext | InputContext,
         table_slice: TableSlice,
     ) -> Iterator[TableConnection]:
         resource_config = cast(_DeltaTableIOManagerResourceConfig, context.resource_config)

@@ -1,5 +1,3 @@
-from typing import Optional, Union
-
 from dagster import (
     InputContext,
     MultiPartitionsDefinition,
@@ -17,8 +15,8 @@ except ModuleNotFoundError:
 
 
 def extract_date_format_from_partition_definition(
-    context: Union[OutputContext, InputContext],
-) -> Optional[dict[str, str]]:
+    context: OutputContext | InputContext,
+) -> dict[str, str] | None:
     """Gets the date format from the partition definition if there is a TimeWindowPartitionsDefinition present (nested or not), to be used to properly compare with columns
     in the delta table which are not a datetime object. Returns None if no TimeWindowPartitionsDefinition were present.
     """

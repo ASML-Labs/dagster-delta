@@ -1,17 +1,18 @@
 [project]
 name = "dagster-delta"
-version = "0.5.9"
+version = "0.6.0"
 description = "Deltalake IO Managers for Dagster with pyarrow and Polars support."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = ["dagster>=1.8,<2.0", "deltalake>=1.0.0", "pendulum>=3.0.0"]
 authors = [{ name = "Ion Koutsouris" }]
 license-files = ["LICENSE", "licenses/elementl LICENSE"]
 classifiers = [
     "License :: OSI Approved :: Apache Software License",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
 ]
 keywords = [
     "dagster",
@@ -24,7 +25,7 @@ keywords = [
 ]
 
 [project.optional-dependencies]
-polars = ["polars>=1.31.0,<2.0"]
+polars = ["polars>=1.31.0,<3.0"]
 
 [build-system]
 requires = ["hatchling"]
@@ -60,7 +61,7 @@ exclude = [
 venvPath = "."
 venv = ".venv"
 reportMissingImports = false
-pythonVersion = "3.10"
+pythonVersion = "3.13"
 
 [tool.ruff]
 
@@ -103,8 +104,6 @@ lint.ignore = [
     "PT011",
     "ANN002",
     "ANN003",
-    "ANN101",
-    "ANN102",
     "ANN204",
     "C416",
     "TD003",
@@ -145,8 +144,8 @@ exclude = [
 # Same as Black.
 line-length = 100
 
-# Assume Python 3.9
-target-version = "py39"
+# Assume Python 3.13
+target-version = "py313"
 
 [tool.ruff.lint.flake8-annotations]
 suppress-none-returning = true
@@ -163,8 +162,8 @@ convention = "google"
 dev = [
     "polars>=1.37.0",
     "deltalake>=1.2.1",
-    "pyarrow<=18.0.0",
-    "pyright==1.1.393",
+    "pyarrow",
+    "pyright<2",
     "pytest>=8.3.4",
     "ruff>=0.9.5",
 ]

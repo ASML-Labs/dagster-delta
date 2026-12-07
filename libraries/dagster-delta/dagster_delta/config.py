@@ -1,5 +1,5 @@
-from enum import Enum
-from typing import Literal, Optional
+from enum import StrEnum
+from typing import Literal
 
 from dagster import Config
 
@@ -24,43 +24,43 @@ class AzureConfig(Config):
 
     provider: Literal["azure"] = "azure"
 
-    account_name: Optional[str] = None
+    account_name: str | None = None
     """Storage account name"""
 
-    client_id: Optional[str] = None
+    client_id: str | None = None
     """Client ID for ID / secret based authentication."""
 
-    client_secret: Optional[str] = None
+    client_secret: str | None = None
     """Client secret for ID / secret based authentication."""
 
-    tenant_id: Optional[str] = None
+    tenant_id: str | None = None
     """Tenant ID for ID / secret based authentication."""
 
-    federated_token_file: Optional[str] = None
+    federated_token_file: str | None = None
     """File containing federated credential token"""
 
-    account_key: Optional[str] = None
+    account_key: str | None = None
     """Storage account master key"""
 
-    sas_key: Optional[str] = None
+    sas_key: str | None = None
     """Shared access signature"""
 
-    token: Optional[str] = None
+    token: str | None = None
     """Hard-coded bearer token"""
 
-    use_azure_cli: Optional[bool] = None
+    use_azure_cli: bool | None = None
     """Use azure cli for acquiring access token"""
 
-    use_fabric_endpoint: Optional[bool] = None
+    use_fabric_endpoint: bool | None = None
     """Use object store with url scheme account.dfs.fabric.microsoft.com"""
 
-    msi_resource_id: Optional[str] = None
+    msi_resource_id: str | None = None
     """Msi resource id for use with managed identity authentication."""
 
-    msi_endpoint: Optional[str] = None
+    msi_endpoint: str | None = None
     """Endpoint to request a imds managed identity token."""
 
-    container_name: Optional[str] = None
+    container_name: str | None = None
     """Storage container name"""
 
     def str_dict(self) -> dict[str, str]:
@@ -73,40 +73,40 @@ class S3Config(Config):
 
     provider: Literal["s3"] = "s3"
 
-    access_key_id: Optional[str] = None
+    access_key_id: str | None = None
     """AWS access key ID"""
 
-    secret_access_key: Optional[str] = None
+    secret_access_key: str | None = None
     """AWS access key secret"""
 
-    region: Optional[str] = None
+    region: str | None = None
     """AWS region"""
 
-    bucket: Optional[str] = None
+    bucket: str | None = None
     """Storage bucket name"""
 
-    endpoint: Optional[str] = None
+    endpoint: str | None = None
     """Sets custom endpoint for communicating with S3."""
 
-    token: Optional[str] = None
+    token: str | None = None
     """Token to use for requests (passed to underlying provider)"""
 
     imdsv1_fallback: bool = False
     """Allow fall back to ImdsV1"""
 
-    virtual_hosted_style_request: Optional[str] = None
+    virtual_hosted_style_request: str | None = None
     """Bucket is hosted under virtual-hosted-style URL"""
 
-    unsigned_payload: Optional[bool] = None
+    unsigned_payload: bool | None = None
     """Avoid computing payload checksum when calculating signature."""
 
-    checksum: Optional[str] = None
+    checksum: str | None = None
     """Set the checksum algorithm for this client."""
 
-    metadata_endpoint: Optional[str] = None
+    metadata_endpoint: str | None = None
     """Instance metadata endpoint URL for fetching credentials"""
 
-    container_credentials_relative_uri: Optional[str] = None
+    container_credentials_relative_uri: str | None = None
     """Set the container credentials relative URI
 
     https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html
@@ -122,16 +122,16 @@ class GcsConfig(Config):
 
     provider: Literal["gcs"] = "gcs"
 
-    service_account: Optional[str] = None
+    service_account: str | None = None
     """Path to the service account file"""
 
-    service_account_key: Optional[str] = None
+    service_account_key: str | None = None
     """The serialized service account key."""
 
-    bucket: Optional[str] = None
+    bucket: str | None = None
     """Bucket name"""
 
-    application_credentials: Optional[str] = None
+    application_credentials: str | None = None
     """Application credentials path"""
 
     def str_dict(self) -> dict[str, str]:
@@ -142,23 +142,23 @@ class GcsConfig(Config):
 class BackoffConfig(Config):
     """Configuration for exponential back off https://docs.rs/object_store/latest/object_store/struct.BackoffConfig.html"""
 
-    init_backoff: Optional[str] = None
+    init_backoff: str | None = None
     """The initial backoff duration"""
 
-    max_backoff: Optional[str] = None
+    max_backoff: str | None = None
     """The maximum backoff duration"""
 
-    base: Optional[float] = None
+    base: float | None = None
     """The multiplier to use for the next backoff duration"""
 
 
 class ClientConfig(Config):
     """Configuration for http client interacting with storage APIs."""
 
-    allow_http: Optional[bool] = None
+    allow_http: bool | None = None
     """Allow non-TLS, i.e. non-HTTPS connections"""
 
-    allow_invalid_certificates: Optional[bool] = None
+    allow_invalid_certificates: bool | None = None
     """Skip certificate validation on https connections.
 
     ## Warning
@@ -169,61 +169,61 @@ class ClientConfig(Config):
     and should only be used as a last resort or for testing
     """
 
-    connect_timeout: Optional[str] = None
+    connect_timeout: str | None = None
     """Timeout for only the connect phase of a Client"""
 
-    default_content_type: Optional[str] = None
+    default_content_type: str | None = None
     """default CONTENT_TYPE for uploads"""
 
-    http1_only: Optional[bool] = None
+    http1_only: bool | None = None
     """Only use http1 connections"""
 
-    http2_keep_alive_interval: Optional[int] = None
+    http2_keep_alive_interval: int | None = None
     """Interval for HTTP2 Ping frames should be sent to keep a connection alive."""
 
-    http2_keep_alive_timeout: Optional[int] = None
+    http2_keep_alive_timeout: int | None = None
     """Timeout for receiving an acknowledgement of the keep-alive ping."""
 
-    http2_keep_alive_while_idle: Optional[int] = None
+    http2_keep_alive_while_idle: int | None = None
     """Enable HTTP2 keep alive pings for idle connections"""
 
-    http2_only: Optional[bool] = None
+    http2_only: bool | None = None
     """Only use http2 connections"""
 
-    pool_idle_timeout: Optional[str] = None
+    pool_idle_timeout: str | None = None
     """The pool max idle timeout
 
     This is the length of time an idle connection will be kept alive
     """
 
-    pool_max_idle_per_host: Optional[int] = None
+    pool_max_idle_per_host: int | None = None
     """maximum number of idle connections per host"""
 
-    proxy_url: Optional[str] = None
+    proxy_url: str | None = None
     """HTTP proxy to use for requests"""
 
-    timeout: Optional[str] = None
+    timeout: str | None = None
     """Request timeout, e.g. 10s, 60s
 
     The timeout is applied from when the request starts connecting until the response body has finished
     """
 
-    user_agent: Optional[str] = None
+    user_agent: str | None = None
     """User-Agent header to be used by this client"""
 
-    OBJECT_STORE_CONCURRENCY_LIMIT: Optional[str] = None
+    OBJECT_STORE_CONCURRENCY_LIMIT: str | None = None
     """The number of concurrent connections the underlying object store can create"""
 
-    MOUNT_ALLOW_UNSAFE_RENAME: Optional[str] = None
+    MOUNT_ALLOW_UNSAFE_RENAME: str | None = None
     """If set it will allow unsafe renames on mounted storage"""
 
-    max_retries: Optional[int] = None
+    max_retries: int | None = None
     """The maximum number of times to retry a request. Set to 0 to disable retries"""
 
-    retry_timeout: Optional[str] = None
+    retry_timeout: str | None = None
     """The maximum duration of time from the initial request after which no further retries will be attempted. e.g. 10s, 60s"""
 
-    backoff_config: Optional[BackoffConfig] = None
+    backoff_config: BackoffConfig | None = None
     """Configuration for exponential back off """
 
     def str_dict(self) -> dict[str, str]:
@@ -246,7 +246,7 @@ class ClientConfig(Config):
         return str_dict
 
 
-class MergeType(str, Enum):
+class MergeType(StrEnum):
     """Enum of the possible IO Manager merge types
     - "deduplicate_insert"  <- Deduplicates on write
     - "update_only"  <- updates only the matches records
@@ -265,21 +265,21 @@ class MergeType(str, Enum):
 class OperationConfig(Config):
     """Basic operation config"""
 
-    predicate: Optional[str] = None
+    predicate: str | None = None
 
 
 class OperationAllConfig(Config):
     """Configuration for `_all` operations"""
 
-    predicate: Optional[str] = None
-    except_cols: Optional[list[str]] = None
+    predicate: str | None = None
+    except_cols: list[str] | None = None
 
 
 class OperationWithUpdatesConfig(Config):
     """Configuration for operations that allow specific column updates"""
 
     updates: dict[str, str]
-    predicate: Optional[str] = None
+    predicate: str | None = None
 
 
 class WhenNotMatchedInsert(OperationWithUpdatesConfig):
@@ -330,13 +330,13 @@ class MergeOperationsConfig(Config):
     If you have multiple when statements of a single operation, they are evaluated in the order as provided in the list.
     """
 
-    when_not_matched_insert: Optional[list[WhenNotMatchedInsert]] = None
-    when_not_matched_insert_all: Optional[list[WhenNotMatchedInsertAll]] = None
-    when_matched_update: Optional[list[WhenMatchedUpdate]] = None
-    when_matched_update_all: Optional[list[OperationAllConfig]] = None
-    when_matched_delete: Optional[list[WhenMatchedDelete]] = None
-    when_not_matched_by_source_delete: Optional[list[WhenNotMatchedBySourceDelete]] = None
-    when_not_matched_by_source_update: Optional[list[WhenNotMatchedBySourceUpdate]] = None
+    when_not_matched_insert: list[WhenNotMatchedInsert] | None = None
+    when_not_matched_insert_all: list[WhenNotMatchedInsertAll] | None = None
+    when_matched_update: list[WhenMatchedUpdate] | None = None
+    when_matched_update_all: list[OperationAllConfig] | None = None
+    when_matched_delete: list[WhenMatchedDelete] | None = None
+    when_not_matched_by_source_delete: list[WhenNotMatchedBySourceDelete] | None = None
+    when_not_matched_by_source_update: list[WhenNotMatchedBySourceUpdate] | None = None
 
 
 class MergeConfig(Config):
@@ -345,19 +345,19 @@ class MergeConfig(Config):
     merge_type: MergeType
     """The type of MERGE to execute."""
 
-    predicate: Optional[str] = None
+    predicate: str | None = None
     """SQL like predicate on how to merge, passed into DeltaTable.merge()
 
     This can also be set on the asset definition metadata using the `merge_predicate` key"""
 
-    source_alias: Optional[str] = None
+    source_alias: str | None = None
     """Alias for the source table"""
 
-    target_alias: Optional[str] = None
+    target_alias: str | None = None
     """Alias for the target table"""
 
     error_on_type_mismatch: bool = True
     """specify if merge will return error if data types are mismatching"""
 
-    merge_operations_config: Optional[MergeOperationsConfig] = None
+    merge_operations_config: MergeOperationsConfig | None = None
     """Full configuration of each merge operation, only use with merge_type='custom'"""

@@ -36,4 +36,4 @@ def test_asset_with_root_name(
 
     dt = DeltaTable(os.path.join(str(tmp_path), "my_schema", "custom_asset"))
 
-    assert data == dt.to_pyarrow_table()
+    assert data == dt.to_pyarrow_table(engine="datafusion")
