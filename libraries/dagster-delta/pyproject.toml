@@ -24,7 +24,7 @@ keywords = [
 ]
 
 [project.optional-dependencies]
-polars = ["polars>=1.31.0,<2.0"]
+polars = ["polars>=1.31.0,<3.0"]
 
 [build-system]
 requires = ["hatchling"]
@@ -60,7 +60,7 @@ exclude = [
 venvPath = "."
 venv = ".venv"
 reportMissingImports = false
-pythonVersion = "3.10"
+pythonVersion = "3.11"
 
 [tool.ruff]
 

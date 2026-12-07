@@ -73,7 +73,7 @@ def test_deltalake_io_manager_with_ops_appended(tmp_path, io_manager_append):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == sorted(expected_result1)
 
         expected_result1.extend(expected_result1)
@@ -91,7 +91,7 @@ def test_deltalake_io_manager_with_ops_ignored(tmp_path, io_manager_ignore):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == [1, 2, 3]
 
     dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
@@ -125,11 +125,11 @@ def test_deltalake_io_manager_with_ops_mode_overridden(tmp_path, io_manager):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-        out_df = pl.DataFrame(dt.to_pyarrow_table())
+        out_df = pl.DataFrame(dt.to_pyarrow_table(engine="datafusion"))
         assert_frame_equal(out_df, a_df_result, check_row_order=False)
 
         dt = DeltaTable(os.path.join(tmp_path, "add_one/result"))
-        out_df = pl.DataFrame(dt.to_pyarrow_table())
+        out_df = pl.DataFrame(dt.to_pyarrow_table(engine="datafusion"))
         assert_frame_equal(out_df, add_one_result, check_row_order=False)
 
         a_df_result = pl.concat([a_df_result, a_df_result])

@@ -96,11 +96,11 @@ def test_deltalake_io_manager_with_ops_rust_writer(tmp_path, merge_type: MergeTy
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == [1, 2, 3]
 
         dt = DeltaTable(os.path.join(tmp_path, "add_one/result"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == [2, 3, 4]
 
 
@@ -132,11 +132,11 @@ def test_deltalake_io_manager_custom_merge(tmp_path):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == [1, 2, 3]
 
         dt = DeltaTable(os.path.join(tmp_path, "add_one/result"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == [2, 3, 4]
 
 
@@ -164,9 +164,9 @@ def test_deltalake_io_manager_runtime_metadata_merge_configuration(tmp_path):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df2/result"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == [1, 2, 3]
 
         dt = DeltaTable(os.path.join(tmp_path, "add_one2/result"))
-        out_df = dt.to_pyarrow_table()
+        out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == [2, 3, 4]

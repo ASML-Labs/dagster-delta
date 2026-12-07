@@ -100,7 +100,7 @@ def test_runtime_mode_override(tmp_path, io_manager):
         ),
     )
     dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-    assert dt.history(1)[0].get("operationParameters", {})["mode"] == "Overwrite"
+    assert next(dt.history(1)).get("operationParameters", {})["mode"] == "Overwrite"
     assert dt.count() == 3
 
 
