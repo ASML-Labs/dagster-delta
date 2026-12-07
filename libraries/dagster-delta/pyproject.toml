@@ -163,7 +163,7 @@ dev = [
     "polars>=1.37.0",
     "deltalake>=1.2.1",
     "pyarrow",
-    "pyright==1.1.393",
+    "pyright<2",
     "pytest>=8.3.4",
     "ruff>=0.9.5",
 ]
