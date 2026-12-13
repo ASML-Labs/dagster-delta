@@ -6,7 +6,7 @@ from collections.abc import Callable
 import polars as pl
 from databricks import sql
 
-logger = logging.getLogger()
+logger = logging.getLogger(__name__)
 
 
 def read_uc_table(

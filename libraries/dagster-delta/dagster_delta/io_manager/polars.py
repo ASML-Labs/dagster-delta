@@ -31,6 +31,8 @@ from dagster_delta.io_manager.arrow import _DeltaLakePyArrowTypeHandler
 from dagster_delta.io_manager.base import BaseDeltaLakeIOManager, TableConnection
 
 PolarsTypes = pl.DataFrame | pl.LazyFrame
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.DEBUG)
 
 
 class _DeltaLakePolarsTypeHandler(DeltalakeBaseArrowTypeHandler[PolarsTypes]):  # noqa: D101
@@ -42,7 +44,6 @@ class _DeltaLakePolarsTypeHandler(DeltalakeBaseArrowTypeHandler[PolarsTypes]):  
         raise NotImplementedError
 
     def to_arrow(self, obj: PolarsTypes) -> RecordBatchReader:  # noqa: D102
-        logger = logging.getLogger(__name__)
         if isinstance(obj, pl.DataFrame):
             logger.debug("shape of dataframe: %s", obj.shape)
             obj = obj.lazy()
@@ -69,8 +70,7 @@ class _DeltaLakePolarsTypeHandler(DeltalakeBaseArrowTypeHandler[PolarsTypes]):  
         definition_metadata = (
             context.definition_metadata if context.definition_metadata is not None else {}
         )
-        metadata = context.metadata or {}
-        predicate_expr = metadata.get("predicate")
+        predicate_expr = definition_metadata.get("predicate")
 
         version = definition_metadata.get("table_version")
         table = DeltaTable(
@@ -80,8 +80,6 @@ class _DeltaLakePolarsTypeHandler(DeltalakeBaseArrowTypeHandler[PolarsTypes]):  
         )
 
         date_format = extract_date_format_from_partition_definition(context)
-        logger = logging.getLogger()
-        logger.setLevel("DEBUG")
 
         predicate = None
         partition_filters = None

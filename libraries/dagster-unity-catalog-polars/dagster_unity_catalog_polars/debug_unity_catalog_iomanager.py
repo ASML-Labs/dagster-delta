@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from functools import wraps
 
 from .unity_catalog_iomanager import DatabricksUnityCatalogInputManager
 
 
 class DebugDatabricksUnityCatalogInputManager(DatabricksUnityCatalogInputManager):
-    """Overwrites the UnityCatalogInputManager such that it adds LIMIT 10 to the original query"""
+    """Overwrites the UnityCatalogInputManager such that it adds a LIMIT clause to the original query."""
 
     def __init__(
         self,
@@ -27,18 +26,17 @@ class DebugDatabricksUnityCatalogInputManager(DatabricksUnityCatalogInputManager
         super().__init__(token_generator, server_hostname, endpoint)
         self.limit = limit
 
-    @wraps(DatabricksUnityCatalogInputManager.form_query)
     def form_query(  # type: ignore
         self,
         catalog: str,
         schema: str,
         table: str,
-        columns: list[str],
-        predicate: str,
+        columns: list[str] | None,
+        predicate: str | None,
         partition_predicate: str | None,
     ) -> str:
         """Adds a LIMIT to the original query"""
         return (
             super().form_query(catalog, schema, table, columns, predicate, partition_predicate)
             + f" LIMIT {self.limit}"
-        )  # type: ignore
+        )
