@@ -45,6 +45,8 @@ def create_predicate(
             partition_predicates.append(f"{column} {part_filter[1]} {value}")
     if predicate_filters is not None:
         if partition_predicates:
+            # Parenthesize user predicate when combined with partition filters so OR
+            # expressions cannot alter SQL operator precedence and bypass partition pruning.
             partition_predicates.append(f"({predicate_filters})")
         else:
             partition_predicates.append(predicate_filters)
