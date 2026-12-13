@@ -545,3 +545,17 @@ def test_dynamic_partition(tmp_path, io_manager):
         dt.update_incremental()
         out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == ["2", "2", "2", "3", "3", "3"]
+
+
+def test_lazyframe_streams_without_eager_collect(tmp_path, io_manager, monkeypatch):
+    def fail_collect(*_args, **_kwargs):
+        raise AssertionError("LazyFrame.collect should not be called during streaming write")
+
+    monkeypatch.setattr(pl.LazyFrame, "collect", fail_collect)
+
+    res = materialize([b_df_lazy, b_plus_one_lazy], resources={"io_manager": io_manager})
+    assert res.success
+
+    dt = DeltaTable(os.path.join(tmp_path, "my_schema/b_plus_one_lazy"))
+    out_df = dt.to_pyarrow_table(engine="datafusion")
+    assert sorted(out_df["a"].to_pylist()) == [2, 3, 4]
