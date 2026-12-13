@@ -181,6 +181,7 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
 
         merge_stats = None
         partition_columns = None
+        partition_filters = None
         predicate = None
 
         if table_slice.partition_dimensions is not None:
