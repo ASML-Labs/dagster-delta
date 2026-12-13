@@ -222,11 +222,7 @@ Set a SQL `predicate` filter when loading an input in `DeltaLakePolarsIOManager`
 ```python
 @dg.asset(
     io_manager_key="deltalake_io_manager",
-    ins={
-        "upstream_asset": dg.AssetIn(
-            metadata={"predicate": "flag in ('red','white','blue')"}
-        )
-    },
+    ins={"upstream_asset": dg.AssetIn(metadata={"predicate": "flag in ('red','white','blue')"})},
 )
 def my_asset(upstream_asset) -> pl.DataFrame: ...
 ```
