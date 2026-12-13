@@ -25,7 +25,6 @@ dagster-delta supports MERGE execution with a couple pre-defined MERGE types (da
 Example:
 ```python
 from dagster_delta import DeltaLakePolarsIOManager, WriteMode, MergeConfig, MergeType
-from dagster_delta_polars import DeltaLakePolarsIOManager
 
 
 @asset(
@@ -60,8 +59,9 @@ from dagster_delta import (
     MergeConfig,
     MergeType,
     MergeOperationsConfig,
+    WhenNotMatchedInsertAll,
+    WhenMatchedUpdateAll,
 )
-from dagster_delta_polars import DeltaLakePolarsIOManager
 
 
 @asset(
@@ -96,6 +96,18 @@ defs = Definitions(
 
 ## Special metadata configurations
 
+The write options `mode`, `schema_mode`, `writer_properties`, `commit_properties`, `merge_predicate`, and `merge_operations_config` can be set in the asset definition metadata or overridden at runtime using `context.add_output_metadata(...)`. Resolution order is: runtime metadata -> definition metadata -> IO manager config.
+
+```python
+@dg.asset(
+    io_manager_key="deltalake_io_manager",
+    metadata={"mode": "append"},
+)
+def my_asset(context: dg.AssetExecutionContext) -> pl.DataFrame:
+    context.add_output_metadata({"mode": "overwrite", "schema_mode": "overwrite"})
+    ...
+```
+
 ### **Add** additional `table_configuration`
 Specify additional table configurations for `configuration` in `write_deltalake`.
 
@@ -118,13 +130,13 @@ Override the write `mode` to be used in `write_deltalake`.
 def my_asset() -> pl.DataFrame: ...
 ```
 
-### **Overwrite** the `custom_metadata`
-Override the `custom_metadata` to be used in `write_deltalake`.
+### **Overwrite** the `commit_properties`
+Override the `commit_properties` to be used in `write_deltalake` (e.g. `custom_metadata`).
 
 ```python
 @dg.asset(
     io_manager_key="deltalake_io_manager",
-    metadata={"custom_metadata": {"owner": "John Doe"}},
+    metadata={"commit_properties": {"custom_metadata": {"owner": "John Doe"}}},
 )
 def my_asset() -> pl.DataFrame: ...
 ```
@@ -166,6 +178,22 @@ Override the `merge_predicate` to be used with `merge` execution.
 def my_asset() -> pl.DataFrame: ...
 ```
 
+### **Overwrite** the `merge_operations_config`
+Override the `merge_operations_config` to be used with `custom` `merge` execution.
+
+```python
+@dg.asset(
+    io_manager_key="deltalake_io_manager",
+    metadata={
+        "merge_operations_config": MergeOperationsConfig(
+            when_not_matched_insert_all=[WhenNotMatchedInsertAll()],
+            when_matched_update_all=[WhenMatchedUpdateAll()],
+        ).model_dump(),
+    },
+)
+def my_asset() -> pl.DataFrame: ...
+```
+
 ### **Overwrite** the `schema`
 Override the `schema` of where the table will be saved
 
@@ -184,6 +212,21 @@ Override the `columns` to only load these columns in
 @dg.asset(
     io_manager_key="deltalake_io_manager",
     ins={"upstream_asset": dg.AssetIn(metadata={"columns": ["foo", "bar"]})},
+)
+def my_asset(upstream_asset) -> pl.DataFrame: ...
+```
+
+### **Set** the `predicate` to filter rows on read
+Set a SQL `predicate` filter when loading an input in `DeltaLakePolarsIOManager`. Works with or without partitions (combined with partition filters using `AND` when partitioned).
+
+```python
+@dg.asset(
+    io_manager_key="deltalake_io_manager",
+    ins={
+        "upstream_asset": dg.AssetIn(
+            metadata={"predicate": "flag in ('red','white','blue')"}
+        )
+    },
 )
 def my_asset(upstream_asset) -> pl.DataFrame: ...
 ```
