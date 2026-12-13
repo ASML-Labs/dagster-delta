@@ -1,6 +1,6 @@
 [project]
 name = "dagster-unity-catalog-polars"
-version = "0.4.0"
+version = "0.3.1"
 description = "Polars Unity Catalog IO Managers for Dagster"
 readme = "README.md"
 requires-python = ">=3.11"
