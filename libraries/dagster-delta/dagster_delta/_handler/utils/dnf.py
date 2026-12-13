@@ -24,6 +24,8 @@ def partition_dimensions_to_dnf(
     """Converts partition dimensions to dnf filters"""
     parts = []
     for partition_dimension in partition_dimensions:
+        if not partition_dimension.partitions:
+            continue
         field = _field_from_schema(partition_dimension.partition_expr, table_schema)
         if field is None:
             raise ValueError(
@@ -67,6 +69,7 @@ def _value_dnf(
     # ", ".join(f"'{partition}'" for partition in table_partition.partitions)  # noqa: ERA001
     if (
         isinstance(table_partition.partitions, list)
+        and len(table_partition.partitions) > 0
         and all(isinstance(p, TimeWindow) for p in table_partition.partitions)
     ) or isinstance(table_partition.partitions, TimeWindow):
         if date_format is None:
@@ -96,6 +99,8 @@ def _value_dnf(
     else:
         partition = cast(Sequence[str], table_partition.partitions)
         partition = list(set(partition))
+        if not partition:
+            return []
         if len(partition) > 1:
             return (table_partition.partition_expr, "in", partition)
         else:
