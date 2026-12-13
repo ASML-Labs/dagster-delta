@@ -76,12 +76,13 @@ def add_one_to_dataset():
 
 @pytest.fixture
 def io_manager_with_parquet_read_options(tmp_path) -> DeltaLakePyarrowIOManager:
-    return DeltaLakePyarrowIOManager(
-        root_uri=str(tmp_path),
-        storage_options=LocalConfig(),
-        mode=WriteMode.overwrite,
-        parquet_read_options={"coerce_int96_timestamp_unit": "us"},
-    )
+    with pytest.warns(DeprecationWarning, match="parquet_read_options"):
+        return DeltaLakePyarrowIOManager(
+            root_uri=str(tmp_path),
+            storage_options=LocalConfig(),
+            mode=WriteMode.overwrite,
+            parquet_read_options={"coerce_int96_timestamp_unit": "us"},
+        )
 
 
 def test_deltalake_io_manager_with_parquet_read_options(

@@ -1,3 +1,4 @@
+import warnings
 from abc import abstractmethod
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -21,7 +22,7 @@ from dagster._core.storage.db_io_manager import (
     TablePartitionDimension,
     TableSlice,
 )
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from dagster_delta._db_io_manager import CustomDbIOManager
 from dagster_delta.config import (
@@ -179,8 +180,20 @@ class BaseDeltaLakeIOManager(ConfigurableIOManagerFactory):
     )
     parquet_read_options: dict[str, Any] | None = Field(
         default=None,
-        description="Parquet read options, to be passed to pyarrow.",
+        description="Deprecated: ignored since deltalake>=1.0.0 removed PyArrow dataset reads.",
     )
+
+    @model_validator(mode="after")
+    def _warn_deprecated_parquet_read_options(self) -> "BaseDeltaLakeIOManager":
+        if self.parquet_read_options is not None:
+            warnings.warn(
+                "`parquet_read_options` is deprecated and has no effect since deltalake>=1.0.0 "
+                "replaced PyArrow dataset reads with DataFusion/Polars. It will be removed in a "
+                "future release.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+        return self
 
     @staticmethod
     @abstractmethod
