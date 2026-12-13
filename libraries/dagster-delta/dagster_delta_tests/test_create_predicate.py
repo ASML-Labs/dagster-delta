@@ -54,3 +54,8 @@ def test_partition_dimensions_to_dnf_empty_partitions():
     assert partition_dimensions_to_dnf(dims, schema) is None
     assert _value_dnf(TablePartitionDimension(partition_expr="country", partitions=[])) == []
     assert _value_dnf(TablePartitionDimension(partition_expr="country", partitions=())) == []
+
+
+def test_create_predicate_numeric_list():
+    assert create_predicate([("a", "in", [1])]) == "`a` in (1)"
+    assert create_predicate([("a", "in", [1, 2])]) == "`a` in (1, 2)"
