@@ -42,16 +42,12 @@ class _DeltaLakePolarsTypeHandler(DeltalakeBaseArrowTypeHandler[PolarsTypes]):  
         raise NotImplementedError
 
     def to_arrow(self, obj: PolarsTypes) -> RecordBatchReader:  # noqa: D102
-        if isinstance(obj, pl.LazyFrame):
-            obj = obj.collect(engine="streaming")
-
-        logger = logging.getLogger()
-        logger.setLevel("DEBUG")
-        logger.debug("shape of dataframe: %s", obj.shape)
-        # TODO(ion): maybe move stats collection here
-
+        logger = logging.getLogger(__name__)
         if isinstance(obj, pl.DataFrame):
+            logger.debug("shape of dataframe: %s", obj.shape)
             obj = obj.lazy()
+        elif logger.isEnabledFor(logging.DEBUG):
+            logger.debug("schema of lazyframe: %s", obj.collect_schema())
 
         ldf = obj._ldf.with_optimizations(DEFAULT_QUERY_OPT_FLAGS._pyoptflags)  # type: ignore[reportAttributeAccessIssue]
         stream = ldf.collect_batches(
