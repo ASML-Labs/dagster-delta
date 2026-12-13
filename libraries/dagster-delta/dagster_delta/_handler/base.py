@@ -136,7 +136,7 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
         definition_metadata = context.definition_metadata or {}
         additional_table_config = definition_metadata.get("table_configuration", {})
         if connection.table_config is not None:
-            table_config = additional_table_config | connection.table_config
+            table_config = connection.table_config | additional_table_config
         else:
             table_config = additional_table_config
         resource_config = context.resource_config or {}

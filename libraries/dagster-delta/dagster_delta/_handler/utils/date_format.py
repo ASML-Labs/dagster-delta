@@ -22,8 +22,12 @@ def extract_date_format_from_partition_definition(
     """
     if isinstance(context, InputContext):
         if context.has_asset_partitions:
-            if context.upstream_output is not None:
-                partition_expr = context.upstream_output.definition_metadata["partition_expr"]  # type: ignore
+            if (
+                context.upstream_output is not None
+                and context.upstream_output.definition_metadata is not None
+                and "partition_expr" in context.upstream_output.definition_metadata
+            ):
+                partition_expr = context.upstream_output.definition_metadata["partition_expr"]
                 partitions_definition = context.asset_partitions_def
             else:
                 raise ValueError(
