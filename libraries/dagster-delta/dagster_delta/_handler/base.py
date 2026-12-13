@@ -291,11 +291,13 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
         logger.setLevel("DEBUG")
         logger.debug("Connection timeout duration %s", connection.storage_options.get("timeout"))
 
+        date_format = extract_date_format_from_partition_definition(context)
         predicate = None
         if table_slice.partition_dimensions is not None:
             partition_filters = partition_dimensions_to_dnf(
                 partition_dimensions=table_slice.partition_dimensions,
                 table_schema=table.schema(),
+                date_format=date_format,
             )
 
             if partition_filters is not None:
@@ -304,7 +306,11 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
 
                 logger.debug("Dataset input predicate %s", predicate)
 
-        col_select = table_slice.columns if table_slice.columns is not None else "*"
+        if table_slice.columns is not None:
+            cleaned_columns = [f"`{col}`" for col in table_slice.columns]
+            col_select = ",".join(cleaned_columns)
+        else:
+            col_select = "*"
         query = f"SELECT {col_select} FROM tbl"
         if predicate is not None:
             query = f"{query} WHERE {predicate}"

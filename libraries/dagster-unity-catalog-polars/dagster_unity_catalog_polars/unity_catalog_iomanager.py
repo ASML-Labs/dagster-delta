@@ -7,6 +7,7 @@ import polars as pl
 from dagster import (
     ConfigurableIOManager,
     InputContext,
+    OutputContext,
 )
 from pydantic import ConfigDict
 
@@ -51,7 +52,7 @@ class DatabricksUnityCatalogInputManager(ConfigurableIOManager):
         columns_str = ", ".join([f"`{col}`" for col in columns]) if len(columns) else "*"
 
         if predicate is not None and partition_predicate is not None:
-            final_predicate = f"{predicate} AND {partition_predicate}"
+            final_predicate = f"({predicate}) AND ({partition_predicate})"
         elif predicate is not None and partition_predicate is None:
             final_predicate = predicate
         elif predicate is None and partition_predicate is not None:
@@ -83,11 +84,14 @@ class DatabricksUnityCatalogInputManager(ConfigurableIOManager):
         predicate = metadata.get("predicate")
         partition_predicate = None
         if context.has_asset_partitions:
-            partitions = context._asset_partitions_subset.get_partition_keys()  # type: ignore
-            if len(partitions) > 1:  # type: ignore
-                partition_predicate = f"{metadata['partition_expr']} in {str(tuple(partitions))}"
-            else:
-                partition_predicate = f'{metadata["partition_expr"]} == "{list(partitions)[0]}"'
+            partitions = list(context._asset_partitions_subset.get_partition_keys())  # type: ignore
+            if len(partitions) > 1:
+                escaped = [p.replace("'", "''") for p in partitions]
+                values = ", ".join(f"'{p}'" for p in escaped)
+                partition_predicate = f"`{metadata['partition_expr']}` IN ({values})"
+            elif len(partitions) == 1:
+                escaped = partitions[0].replace("'", "''")
+                partition_predicate = f"`{metadata['partition_expr']}` = '{escaped}'"
         if table is None:
             raise Exception("table not present in metadata")
         if schema is None:
@@ -104,7 +108,7 @@ class DatabricksUnityCatalogInputManager(ConfigurableIOManager):
         else:
             return df
 
-    def handle_output(self) -> None:  # type: ignore
+    def handle_output(self, context: OutputContext, obj: PolarsTypes) -> None:  # noqa: ARG002
         """We're not doing anything here as we only want to read data."""
         raise NotImplementedError(
             "Currently this IO Manager only support reading data, handling outputs is not supported",

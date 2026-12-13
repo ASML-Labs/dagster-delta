@@ -15,8 +15,17 @@ def test_create_predicate_string_additional_filters():
     pred = create_predicate(filters, add_pred_str)
 
     assert (
-        pred == "`country` IN ('foo', 'bar', 'ba''z', 'ba''''z') AND flag in ('red','white','blue')"
+        pred
+        == "`country` IN ('foo', 'bar', 'ba''z', 'ba''''z') AND (flag in ('red','white','blue'))"
     )
+
+
+def test_create_predicate_or_precedence():
+    filters = [("country", "=", "US")]
+    add_pred_str = "a = 1 OR b = 2"
+    pred = create_predicate(filters, add_pred_str)
+
+    assert pred == "`country` = 'US' AND (a = 1 OR b = 2)"
 
 
 def test_create_predicate_string_no_partition():

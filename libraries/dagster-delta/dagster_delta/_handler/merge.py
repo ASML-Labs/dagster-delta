@@ -36,7 +36,7 @@ def merge_execute(
     if partition_filters is not None:
         partition_predicate = create_predicate(partition_filters, target_alias=target_alias)
 
-        predicate = f"{predicate} AND {partition_predicate}"
+        predicate = f"({predicate}) AND ({partition_predicate})"
         logger = logging.getLogger()
         logger.setLevel("DEBUG")
         logger.debug("Using explicit MERGE partition predicate: \n%s", predicate)
