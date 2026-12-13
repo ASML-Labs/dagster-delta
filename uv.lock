@@ -249,7 +249,7 @@ wheels = [
 
 [[package]]
 name = "dagster-delta"
-version = "0.6.0"
+version = "0.7.0"
 source = { editable = "libraries/dagster-delta" }
 dependencies = [
     { name = "dagster" },
@@ -293,7 +293,7 @@ dev = [
 
 [[package]]
 name = "dagster-delta-repo"
-version = "0.6.0"
+version = "0.7.0"
 source = { virtual = "." }
 dependencies = [
     { name = "dagster-delta" },
@@ -354,7 +354,7 @@ wheels = [
 
 [[package]]
 name = "dagster-unity-catalog-polars"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "libraries/dagster-unity-catalog-polars" }
 dependencies = [
     { name = "dagster" },

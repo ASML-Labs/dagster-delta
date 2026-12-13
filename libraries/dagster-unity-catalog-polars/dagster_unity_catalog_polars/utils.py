@@ -33,23 +33,23 @@ def read_uc_table(
     >>> query = f"SELECT * FROM {catalog}.{schema}.{table}"
     read_uc_table(query, token_generator, server_hostname, endpoint)
     """
-    conn = sql.connect(
-        server_hostname=server_hostname,
-        http_path=endpoint,
-        access_token=token_generator(),
-        use_cloud_fetch=True,
-    )
-    cursor = conn.cursor()
-    logger.info(
-        "Executing query: %s on dbw: %s with sqlwh: %s",
-        query,
-        server_hostname,
-        endpoint,
-    )
-    cursor.execute(query)
+    with (
+        sql.connect(
+            server_hostname=server_hostname,
+            http_path=endpoint,
+            access_token=token_generator(),
+            use_cloud_fetch=True,
+        ) as conn,
+        conn.cursor() as cursor,
+    ):
+        logger.info(
+            "Executing query: %s on dbw: %s with sqlwh: %s",
+            query,
+            server_hostname,
+            endpoint,
+        )
+        cursor.execute(query)
 
-    df = pl.DataFrame(cursor.fetchall_arrow())
-
-    conn.close()
+        df = pl.DataFrame(cursor.fetchall_arrow())
 
     return df

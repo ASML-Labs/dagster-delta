@@ -19,7 +19,7 @@ jobs:
 
       - name: Install python
         working-directory: ${{ inputs.working_directory }}
-        run: uv python install 3.9
+        run: uv python install 3.11
 
       - name: Sync dependencies
         working-directory: ${{ inputs.working_directory }}

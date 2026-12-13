@@ -3,8 +3,11 @@ import os
 import pyarrow as pa
 import pytest
 from dagster import (
+    AssetIn,
     Out,
+    asset,
     graph,
+    materialize,
     op,
 )
 from deltalake import DeltaTable
@@ -130,3 +133,21 @@ def test_deltalake_io_manager_with_additional_configs(tmp_path, io_manager_with_
 
     out_df = dt.to_pyarrow_table(engine="datafusion")
     assert out_df["a"].to_pylist() == [1, 2, 3]
+
+
+def test_deltalake_pyarrow_io_manager_with_columns_metadata(io_manager):
+    @asset
+    def upstream_table() -> pa.Table:
+        return pa.Table.from_pydict({"a": [1, 2, 3], "b": [4, 5, 6]})
+
+    @asset(ins={"upstream_table": AssetIn(metadata={"columns": ["a"]})})
+    def downstream_table(upstream_table: pa.Table) -> pa.Table:
+        assert upstream_table.column_names == ["a"]
+        assert upstream_table["a"].to_pylist() == [1, 2, 3]
+        return upstream_table
+
+    res = materialize(
+        [upstream_table, downstream_table],
+        resources={"io_manager": io_manager},
+    )
+    assert res.success
