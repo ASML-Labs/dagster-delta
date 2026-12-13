@@ -30,6 +30,8 @@ from dagster_delta.io_manager.base import (
 )
 
 T = TypeVar("T")
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.DEBUG)
 
 ArrowTypes = RecordBatchReader | Table
 try:
@@ -90,7 +92,7 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
         result = {}
 
         for key in keys:
-            if key in metadata_output or {}:
+            if key in metadata_output:
                 result[key] = metadata_output[key]
             else:
                 result[key] = metadata_definition.get(key)
@@ -109,9 +111,6 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
         connection: TableConnection,
     ):
         """Stores pyarrow types in Delta table."""
-        logger = logging.getLogger()
-        logger.setLevel("DEBUG")
-
         keys_from_metadata = self._find_keys_in_metadata(
             context,
             [
@@ -288,8 +287,6 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
             table_uri=connection.table_uri,
             storage_options=connection.storage_options,
         )
-        logger = logging.getLogger()
-        logger.setLevel("DEBUG")
         logger.debug("Connection timeout duration %s", connection.storage_options.get("timeout"))
 
         date_format = extract_date_format_from_partition_definition(context)

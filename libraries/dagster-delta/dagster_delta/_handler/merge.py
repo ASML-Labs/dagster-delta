@@ -9,6 +9,8 @@ from dagster_delta._handler.utils import create_predicate
 from dagster_delta.config import MergeConfig, MergeOperationsConfig, MergeType
 
 T = TypeVar("T")
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.DEBUG)
 
 
 def merge_execute(
@@ -37,8 +39,6 @@ def merge_execute(
         partition_predicate = create_predicate(partition_filters, target_alias=target_alias)
 
         predicate = f"({predicate}) AND ({partition_predicate})"
-        logger = logging.getLogger()
-        logger.setLevel("DEBUG")
         logger.debug("Using explicit MERGE partition predicate: \n%s", predicate)
 
     merger = dt.merge(
