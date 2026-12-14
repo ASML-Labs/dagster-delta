@@ -3,11 +3,14 @@ import os
 import pyarrow as pa
 import pytest
 from dagster import (
+    AssetExecutionContext,
     Config,
     OpExecutionContext,
     Out,
     RunConfig,
+    asset,
     graph,
+    materialize,
     op,
 )
 from deltalake import DeltaTable
@@ -136,3 +139,29 @@ def test_runtime_schema_mode_override(tmp_path, io_manager):
     dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
     assert dt.count() == 3
     assert len(dt.schema().fields) == 2
+
+
+def test_runtime_table_configuration_override(tmp_path):
+    io_manager = DeltaLakePyarrowIOManager(
+        root_uri=str(tmp_path),
+        storage_options=LocalConfig(),
+        table_config={
+            "delta.enableChangeDataFeed": "false",
+            "delta.deletedFileRetentionDuration": "interval 7 days",
+        },
+    )
+
+    @asset(metadata={"table_configuration": {"delta.enableChangeDataFeed": "false"}})
+    def table_runtime_config(context: AssetExecutionContext) -> pa.Table:
+        context.add_output_metadata(
+            {"table_configuration": {"delta.enableChangeDataFeed": "true"}},
+        )
+        return pa.Table.from_pydict({"a": [1, 2, 3]})
+
+    res = materialize([table_runtime_config], resources={"io_manager": io_manager})
+    assert res.success
+
+    dt = DeltaTable(os.path.join(tmp_path, "public/table_runtime_config"))
+    cfg = dt.metadata().configuration
+    assert cfg["delta.enableChangeDataFeed"] == "true"
+    assert cfg["delta.deletedFileRetentionDuration"] == "interval 7 days"

@@ -610,3 +610,14 @@ def test_int64_static_partitioned_asset(tmp_path, io_manager):
         "second",
         "second",
     ]
+
+
+def test_pyarrow_io_manager_default_load_type_untyped_input(io_manager):
+    @asset(key_prefix=["my_schema"])
+    def untyped_downstream(b_df) -> pa.Table:  # noqa: ANN001
+        assert isinstance(b_df, pa.Table)
+        return b_df
+
+    res = materialize([b_df, untyped_downstream], resources={"io_manager": io_manager})
+    assert res.success
+    assert res.asset_value(["my_schema", "untyped_downstream"])["a"].to_pylist() == [1, 2, 3]
