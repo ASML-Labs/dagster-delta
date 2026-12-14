@@ -5,11 +5,14 @@ import pytest
 from dagster import (
     OpExecutionContext,
     Out,
+    asset,
     graph,
+    materialize,
     op,
 )
-from deltalake import DeltaTable
+from deltalake import DeltaTable, write_deltalake
 
+import dagster_delta._handler.base as handler_base
 from dagster_delta import (
     DeltaLakePyarrowIOManager,
     LocalConfig,
@@ -170,3 +173,41 @@ def test_deltalake_io_manager_runtime_metadata_merge_configuration(tmp_path):
         dt = DeltaTable(os.path.join(tmp_path, "add_one2/result"))
         out_df = dt.to_pyarrow_table(engine="datafusion")
         assert sorted(out_df["a"].to_pylist()) == [2, 3, 4]
+
+
+def test_merge_does_not_reload_deltatable(tmp_path, monkeypatch):
+    table_path = os.path.join(tmp_path, "public/merged_asset")
+    write_deltalake(table_path, pa.Table.from_pydict({"a": [1, 2], "b": [10, 20]}))
+
+    calls: list[str] = []
+    real_delta_table = DeltaTable
+
+    def spy_delta_table(table_uri: str, *args, **kwargs) -> DeltaTable:
+        calls.append(table_uri)
+        return real_delta_table(table_uri, *args, **kwargs)
+
+    monkeypatch.setattr(handler_base, "DeltaTable", spy_delta_table)
+
+    @asset
+    def merged_asset() -> pa.Table:
+        return pa.Table.from_pydict({"a": [2, 3], "b": [200, 300]})
+
+    io_manager = DeltaLakePyarrowIOManager(
+        root_uri=str(tmp_path),
+        storage_options=LocalConfig(),
+        mode=WriteMode.merge,
+        merge_config=MergeConfig(
+            merge_type=MergeType.upsert,
+            predicate="s.a = t.a",
+            source_alias="s",
+            target_alias="t",
+        ),
+    )
+
+    res = materialize([merged_asset], resources={"io_manager": io_manager})
+    assert res.success
+    assert len(calls) == 1
+
+    mat_events = res.asset_materializations_for_node("merged_asset")
+    assert len(mat_events) == 1
+    assert mat_events[0].metadata["table_version"].value == 1
