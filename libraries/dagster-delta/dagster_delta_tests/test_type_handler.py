@@ -512,3 +512,101 @@ def test_self_dependent_asset(tmp_path, io_manager):
     dt = DeltaTable(os.path.join(tmp_path, "my_schema/self_dependent_asset"))
     out_df = dt.to_pyarrow_table(engine="datafusion")
     assert out_df["a"].to_pylist() == ["1", "1", "1"]
+
+
+def test_timestamp_ntz_partitioned_asset(tmp_path, io_manager):
+    @asset(
+        partitions_def=DailyPartitionsDefinition(start_date="2022-01-01"),
+        key_prefix=["my_schema"],
+        metadata={"partition_expr": "ts"},
+        config_schema={"value": str},
+    )
+    def ntz_partitioned(context: AssetExecutionContext) -> pa.Table:
+        partition_dt = datetime.strptime(context.partition_key, DELTA_DATE_FORMAT)
+        value = context.op_execution_context.op_config["value"]
+        return pa.Table.from_pydict(
+            {
+                "ts": pa.array([partition_dt, partition_dt], type=pa.timestamp("us")),
+                "a": [value, value],
+            },
+        )
+
+    @asset(
+        partitions_def=DailyPartitionsDefinition(start_date="2022-01-01"),
+        key_prefix=["my_schema"],
+        metadata={"partition_expr": "ts"},
+    )
+    def load_ntz_partitioned(ntz_partitioned: pa.Table) -> pa.Table:
+        return ntz_partitioned
+
+    resource_defs = {"io_manager": io_manager}
+    materialize(
+        [ntz_partitioned],
+        partition_key="2022-01-01",
+        resources=resource_defs,
+        run_config={"ops": {"my_schema__ntz_partitioned": {"config": {"value": "1"}}}},
+    )
+    res = materialize(
+        [ntz_partitioned, load_ntz_partitioned],
+        partition_key="2022-01-02",
+        resources=resource_defs,
+        run_config={"ops": {"my_schema__ntz_partitioned": {"config": {"value": "2"}}}},
+    )
+    assert res.success
+    assert res.asset_value(["my_schema", "load_ntz_partitioned"])["a"].to_pylist() == ["2", "2"]
+
+    dt = DeltaTable(os.path.join(tmp_path, "my_schema/ntz_partitioned"))
+    assert sorted(dt.to_pyarrow_table(engine="datafusion")["a"].to_pylist()) == ["1", "1", "2", "2"]
+
+
+def test_int64_static_partitioned_asset(tmp_path, io_manager):
+    @asset(
+        partitions_def=StaticPartitionsDefinition(["1", "2"]),
+        key_prefix=["my_schema"],
+        metadata={"partition_expr": "part_id"},
+        config_schema={"value": str},
+    )
+    def int64_partitioned(context: AssetExecutionContext) -> pa.Table:
+        part_id = int(context.partition_key)
+        value = context.op_execution_context.op_config["value"]
+        return pa.Table.from_pydict(
+            {
+                "part_id": pa.array([part_id, part_id], type=pa.int64()),
+                "a": [value, value],
+            },
+        )
+
+    @asset(
+        partitions_def=StaticPartitionsDefinition(["1", "2"]),
+        key_prefix=["my_schema"],
+        metadata={"partition_expr": "part_id"},
+    )
+    def load_int64_partitioned(int64_partitioned: pa.Table) -> pa.Table:
+        return int64_partitioned
+
+    resource_defs = {"io_manager": io_manager}
+    materialize(
+        [int64_partitioned],
+        partition_key="1",
+        resources=resource_defs,
+        run_config={"ops": {"my_schema__int64_partitioned": {"config": {"value": "first"}}}},
+    )
+    res = materialize(
+        [int64_partitioned, load_int64_partitioned],
+        partition_key="2",
+        resources=resource_defs,
+        run_config={"ops": {"my_schema__int64_partitioned": {"config": {"value": "second"}}}},
+    )
+    assert res.success
+    assert res.asset_value(["my_schema", "load_int64_partitioned"])["a"].to_pylist() == [
+        "second",
+        "second",
+    ]
+
+    dt = DeltaTable(os.path.join(tmp_path, "my_schema/int64_partitioned"))
+    assert sorted(dt.to_pyarrow_table(engine="datafusion")["a"].to_pylist()) == [
+        "first",
+        "first",
+        "second",
+        "second",
+    ]
