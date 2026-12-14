@@ -7,7 +7,7 @@ requires-python = ">=3.11"
 dependencies = [
     "dagster>=1.11,<2.0",
     "databricks-sdk>=0.40.0",
-    "databricks-sql-connector>=4.0.0",
+    "databricks-sql-connector[pyarrow]>=4.0.0",
     "polars>=1.31",
     "pydantic>=2.9.2",
 ]
