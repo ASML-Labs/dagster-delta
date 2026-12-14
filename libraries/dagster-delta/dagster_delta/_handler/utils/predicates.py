@@ -37,7 +37,7 @@ def create_predicate(
                 if all(isinstance(v, str) for v in value):
                     value = to_sql_tuple(value)
                 else:
-                    value = str(tuple(v for v in value))
+                    value = f"({', '.join(str(v) for v in value)})"
             elif isinstance(value, datetime):
                 value = f"'{value.strftime(DELTA_DATETIME_FORMAT)}'"
             elif isinstance(value, date):
