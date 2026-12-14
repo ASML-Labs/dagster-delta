@@ -6,6 +6,7 @@ from dagster import (
     AssetIn,
     DailyPartitionsDefinition,
     Out,
+    StaticPartitionsDefinition,
     asset,
     build_input_context,
     build_output_context,
@@ -197,3 +198,85 @@ def test_extract_date_format_input_context_missing_partition_expr():
     )
     with pytest.raises(ValueError, match="partition_expr"):
         extract_date_format_from_partition_definition(input_ctx)
+
+
+def test_pyarrow_io_manager_predicate_unpartitioned_and_partitioned(io_manager):
+    @asset
+    def upstream_unpartitioned() -> pa.Table:
+        return pa.Table.from_pydict({"id": [1, 2, 3], "flag": ["red", "white", "blue"]})
+
+    @asset(
+        ins={"upstream_unpartitioned": AssetIn(metadata={"predicate": "flag in ('red', 'blue')"})}
+    )
+    def downstream_unpartitioned(upstream_unpartitioned: pa.Table) -> pa.Table:
+        return upstream_unpartitioned
+
+    res = materialize(
+        [upstream_unpartitioned, downstream_unpartitioned],
+        resources={"io_manager": io_manager},
+    )
+    assert res.success
+    assert sorted(res.asset_value("downstream_unpartitioned")["id"].to_pylist()) == [1, 3]
+
+    @asset(
+        partitions_def=StaticPartitionsDefinition(["p1", "p2"]),
+        metadata={"partition_expr": "part"},
+    )
+    def upstream_partitioned(context) -> pa.Table:
+        return pa.Table.from_pydict(
+            {
+                "part": [context.partition_key, context.partition_key],
+                "flag": ["red", "blue"],
+            },
+        )
+
+    @asset(
+        partitions_def=StaticPartitionsDefinition(["p1", "p2"]),
+        metadata={"partition_expr": "part"},
+        ins={"upstream_partitioned": AssetIn(metadata={"predicate": "flag = 'red'"})},
+    )
+    def downstream_partitioned(upstream_partitioned: pa.Table) -> pa.Table:
+        return upstream_partitioned
+
+    assert materialize(
+        [upstream_partitioned],
+        partition_key="p1",
+        resources={"io_manager": io_manager},
+    ).success
+    res_p2 = materialize(
+        [upstream_partitioned, downstream_partitioned],
+        partition_key="p2",
+        resources={"io_manager": io_manager},
+    )
+    assert res_p2.success
+    loaded = res_p2.asset_value("downstream_partitioned")
+    assert loaded.to_pydict() == {"part": ["p2"], "flag": ["red"]}
+
+
+def test_pyarrow_io_manager_table_version_input(io_manager):
+    @asset(config_schema={"val": int})
+    def versioned_upstream(context) -> pa.Table:
+        val = context.op_execution_context.op_config["val"]
+        return pa.Table.from_pydict({"v": [val]})
+
+    @asset(ins={"versioned_upstream": AssetIn(metadata={"table_version": 0})})
+    def downstream_v0(versioned_upstream: pa.Table) -> pa.Table:
+        return versioned_upstream
+
+    assert materialize(
+        [versioned_upstream],
+        resources={"io_manager": io_manager},
+        run_config={"ops": {"versioned_upstream": {"config": {"val": 10}}}},
+    ).success
+    assert materialize(
+        [versioned_upstream],
+        resources={"io_manager": io_manager},
+        run_config={"ops": {"versioned_upstream": {"config": {"val": 20}}}},
+    ).success
+
+    res = materialize(
+        [versioned_upstream.to_source_assets()[0], downstream_v0],
+        resources={"io_manager": io_manager},
+    )
+    assert res.success
+    assert res.asset_value("downstream_v0")["v"].to_pylist() == [10]
