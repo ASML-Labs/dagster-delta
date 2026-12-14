@@ -27,14 +27,14 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v3
-
-      - name: Install Python
-        working-directory: ${{ inputs.working_directory }}
-        run: uv python install
+      # Pure-Python packages: the build interpreter does not affect the wheel,
+      # it is pinned for reproducible builds.
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.11"
 
       - name: Build
         working-directory: ${{ inputs.working_directory }}

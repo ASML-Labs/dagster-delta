@@ -23,7 +23,7 @@ dagster-unity-catalog-polars = { workspace = true }
 dev = [
     "polars>=1.37.0,<3",
     "deltalake>=1.2.1,<2",
-    "pyarrow<=27",
+    "pyarrow>=21,<=27",
     "pyright>=1.1.393,<2",
     "pytest>=8.3.4",
     "ruff>=0.9.5",
@@ -35,7 +35,7 @@ reportUnknownMemberType = false
 # dagster-delta keeps fallback imports for older dagster versions (try/except
 # ModuleNotFoundError) which cannot resolve against the installed version.
 reportMissingImports = false
-pythonVersion = "3.13"
+pythonVersion = "3.11"
 exclude = [
     "**/.*",
     "**/__pycache__",
@@ -48,7 +48,7 @@ exclude = [
 [tool.ruff]
 force-exclude = true
 line-length = 100
-target-version = "py313"
+target-version = "py311"
 extend-exclude = [".ipynb"]
 
 [tool.ruff.lint]
