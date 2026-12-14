@@ -3,8 +3,10 @@ import os
 import pyarrow as pa
 import pytest
 from dagster import (
+    AssetExecutionContext,
     OpExecutionContext,
     Out,
+    StaticPartitionsDefinition,
     asset,
     graph,
     materialize,
@@ -21,7 +23,13 @@ from dagster_delta import (
     MergeType,
     WriteMode,
 )
-from dagster_delta.config import WhenMatchedUpdateAll, WhenNotMatchedInsertAll
+from dagster_delta._handler.merge import merge_execute
+from dagster_delta.config import (
+    WhenMatchedUpdateAll,
+    WhenNotMatchedBySourceDelete,
+    WhenNotMatchedBySourceUpdate,
+    WhenNotMatchedInsertAll,
+)
 
 
 @op(out=Out(metadata={"schema": "a_df2"}))
@@ -211,3 +219,269 @@ def test_merge_does_not_reload_deltatable(tmp_path, monkeypatch):
     mat_events = res.asset_materializations_for_node("merged_asset")
     assert len(mat_events) == 1
     assert mat_events[0].metadata["table_version"].value == 1
+
+
+def _make_partitioned_merge_asset():  # noqa: ANN202
+    @asset(
+        partitions_def=StaticPartitionsDefinition(["p1", "p2"]),
+        metadata={"partition_expr": "part"},
+        config_schema={"ids": [int], "vals": [int]},
+    )
+    def partitioned_merge_table(context: AssetExecutionContext) -> pa.Table:
+        cfg = context.op_execution_context.op_config
+        part = context.partition_key
+        return pa.Table.from_pydict(
+            {
+                "id": cfg["ids"],
+                "part": [part] * len(cfg["ids"]),
+                "val": cfg["vals"],
+            },
+        )
+
+    return partitioned_merge_table
+
+
+def _read_rows(table_path: str) -> list[tuple[int, str, int]]:
+    dt = DeltaTable(table_path)
+    data = dt.to_pyarrow_table(engine="datafusion").to_pydict()
+    return sorted(zip(data["id"], data["part"], data["val"]))
+
+
+def test_partitioned_merge_replace_delete_unmatched_preserves_other_partitions(tmp_path):
+    partitioned_asset = _make_partitioned_merge_asset()
+    seed_io_manager = DeltaLakePyarrowIOManager(
+        root_uri=str(tmp_path),
+        storage_options=LocalConfig(),
+        mode=WriteMode.overwrite,
+    )
+    merge_io_manager = DeltaLakePyarrowIOManager(
+        root_uri=str(tmp_path),
+        storage_options=LocalConfig(),
+        mode=WriteMode.merge,
+        merge_config=MergeConfig(
+            merge_type=MergeType.replace_delete_unmatched,
+            predicate="s.id = t.id",
+            source_alias="s",
+            target_alias="t",
+        ),
+    )
+
+    assert materialize(
+        [partitioned_asset],
+        partition_key="p1",
+        resources={"io_manager": seed_io_manager},
+        run_config={
+            "ops": {"partitioned_merge_table": {"config": {"ids": [1, 2], "vals": [10, 20]}}}
+        },
+    ).success
+    assert materialize(
+        [partitioned_asset],
+        partition_key="p2",
+        resources={"io_manager": seed_io_manager},
+        run_config={
+            "ops": {"partitioned_merge_table": {"config": {"ids": [3, 4], "vals": [30, 40]}}}
+        },
+    ).success
+    assert materialize(
+        [partitioned_asset],
+        partition_key="p1",
+        resources={"io_manager": merge_io_manager},
+        run_config={"ops": {"partitioned_merge_table": {"config": {"ids": [1], "vals": [99]}}}},
+    ).success
+
+    assert _read_rows(os.path.join(tmp_path, "public/partitioned_merge_table")) == [
+        (1, "p1", 99),
+        (3, "p2", 30),
+        (4, "p2", 40),
+    ]
+
+
+def test_partitioned_merge_upsert_preserves_other_partitions(tmp_path):
+    partitioned_asset = _make_partitioned_merge_asset()
+    io_manager = DeltaLakePyarrowIOManager(
+        root_uri=str(tmp_path),
+        storage_options=LocalConfig(),
+        mode=WriteMode.merge,
+        merge_config=MergeConfig(
+            merge_type=MergeType.upsert,
+            predicate="s.id = t.id",
+            source_alias="s",
+            target_alias="t",
+        ),
+    )
+    resources = {"io_manager": io_manager}
+
+    assert materialize(
+        [partitioned_asset],
+        partition_key="p1",
+        resources=resources,
+        run_config={"ops": {"partitioned_merge_table": {"config": {"ids": [1], "vals": [10]}}}},
+    ).success
+    assert materialize(
+        [partitioned_asset],
+        partition_key="p2",
+        resources=resources,
+        run_config={"ops": {"partitioned_merge_table": {"config": {"ids": [3], "vals": [30]}}}},
+    ).success
+    assert materialize(
+        [partitioned_asset],
+        partition_key="p1",
+        resources=resources,
+        run_config={
+            "ops": {"partitioned_merge_table": {"config": {"ids": [1, 2], "vals": [99, 20]}}}
+        },
+    ).success
+
+    assert _read_rows(os.path.join(tmp_path, "public/partitioned_merge_table")) == [
+        (1, "p1", 99),
+        (2, "p1", 20),
+        (3, "p2", 30),
+    ]
+
+
+@pytest.mark.parametrize("delete_predicate", [None, "t.val < 100"])
+def test_partitioned_custom_merge_scopes_not_matched_by_source(
+    tmp_path,
+    delete_predicate: str | None,
+):
+    partitioned_asset = _make_partitioned_merge_asset()
+    io_manager = DeltaLakePyarrowIOManager(
+        root_uri=str(tmp_path),
+        storage_options=LocalConfig(),
+        mode=WriteMode.merge,
+        merge_config=MergeConfig(
+            merge_type=MergeType.custom,
+            predicate="s.id = t.id",
+            source_alias="s",
+            target_alias="t",
+            merge_operations_config=MergeOperationsConfig(
+                when_matched_update_all=[WhenMatchedUpdateAll()],
+                when_not_matched_insert_all=[WhenNotMatchedInsertAll()],
+                when_not_matched_by_source_delete=[
+                    WhenNotMatchedBySourceDelete(predicate=delete_predicate),
+                ],
+            ),
+        ),
+    )
+    resources = {"io_manager": io_manager}
+
+    assert materialize(
+        [partitioned_asset],
+        partition_key="p1",
+        resources=resources,
+        run_config={
+            "ops": {
+                "partitioned_merge_table": {"config": {"ids": [1, 2, 5], "vals": [10, 20, 200]}},
+            },
+        },
+    ).success
+    assert materialize(
+        [partitioned_asset],
+        partition_key="p2",
+        resources=resources,
+        run_config={
+            "ops": {"partitioned_merge_table": {"config": {"ids": [3, 4], "vals": [30, 40]}}}
+        },
+    ).success
+    assert materialize(
+        [partitioned_asset],
+        partition_key="p1",
+        resources=resources,
+        run_config={"ops": {"partitioned_merge_table": {"config": {"ids": [1], "vals": [99]}}}},
+    ).success
+
+    expected = [(1, "p1", 99), (3, "p2", 30), (4, "p2", 40)]
+    if delete_predicate is not None:
+        expected.append((5, "p1", 200))
+    assert _read_rows(os.path.join(tmp_path, "public/partitioned_merge_table")) == sorted(expected)
+
+
+def test_partitioned_custom_merge_scopes_not_matched_by_source_update(tmp_path):
+    partitioned_asset = _make_partitioned_merge_asset()
+    io_manager = DeltaLakePyarrowIOManager(
+        root_uri=str(tmp_path),
+        storage_options=LocalConfig(),
+        mode=WriteMode.merge,
+        merge_config=MergeConfig(
+            merge_type=MergeType.custom,
+            predicate="s.id = t.id",
+            source_alias="s",
+            target_alias="t",
+            merge_operations_config=MergeOperationsConfig(
+                when_matched_update_all=[WhenMatchedUpdateAll()],
+                when_not_matched_insert_all=[WhenNotMatchedInsertAll()],
+                when_not_matched_by_source_update=[
+                    WhenNotMatchedBySourceUpdate(updates={"val": "0"}),
+                ],
+            ),
+        ),
+    )
+    resources = {"io_manager": io_manager}
+
+    assert materialize(
+        [partitioned_asset],
+        partition_key="p1",
+        resources=resources,
+        run_config={
+            "ops": {"partitioned_merge_table": {"config": {"ids": [1, 2], "vals": [10, 20]}}}
+        },
+    ).success
+    assert materialize(
+        [partitioned_asset],
+        partition_key="p2",
+        resources=resources,
+        run_config={"ops": {"partitioned_merge_table": {"config": {"ids": [3], "vals": [30]}}}},
+    ).success
+    assert materialize(
+        [partitioned_asset],
+        partition_key="p1",
+        resources=resources,
+        run_config={"ops": {"partitioned_merge_table": {"config": {"ids": [1], "vals": [99]}}}},
+    ).success
+
+    assert _read_rows(os.path.join(tmp_path, "public/partitioned_merge_table")) == [
+        (1, "p1", 99),
+        (2, "p1", 0),
+        (3, "p2", 30),
+    ]
+
+
+def test_partitioned_merge_requires_target_alias(tmp_path):
+    partitioned_asset = _make_partitioned_merge_asset()
+    io_manager = DeltaLakePyarrowIOManager(
+        root_uri=str(tmp_path),
+        storage_options=LocalConfig(),
+        mode=WriteMode.merge,
+        merge_config=MergeConfig(
+            merge_type=MergeType.upsert,
+            predicate="s.id = id",
+            source_alias="s",
+            target_alias=None,
+        ),
+    )
+
+    with pytest.raises(Exception, match="target_alias"):
+        materialize(
+            [partitioned_asset],
+            partition_key="p1",
+            resources={"io_manager": io_manager},
+            run_config={"ops": {"partitioned_merge_table": {"config": {"ids": [1], "vals": [10]}}}},
+        )
+
+    dt = DeltaTable(os.path.join(tmp_path, "public/partitioned_merge_table"))
+    with pytest.raises(ValueError, match="target_alias"):
+        merge_execute(
+            dt,
+            pa.Table.from_pydict({"id": [1], "part": ["p1"], "val": [10]}),
+            MergeConfig(
+                merge_type=MergeType.upsert,
+                predicate="s.id = id",
+                source_alias="s",
+                target_alias=None,
+            ),
+            writer_properties=None,
+            commit_properties=None,
+            merge_predicate_from_metadata=None,
+            merge_operations_config=None,
+            partition_filters=[("part", "=", "p1")],
+        )
