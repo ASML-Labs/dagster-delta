@@ -1,32 +1,16 @@
+# Workspace root. This is not a distributable package: each library under
+# `libraries/` is built and released independently. Shared tool configuration
+# (ruff, pyright) lives here and is extended by every library.
+
 [project]
-name = "dagster-delta-repo"
-version = "0.6.1"
-description = "Dagster deltalake implementation for Polars and PyArrow with read, write and MERGE support"
+name = "dagster-delta-workspace"
+# Placeholder required by the spec; the workspace root is never released.
+version = "0.0.0"
 requires-python = ">=3.11"
-authors = [
-    { name = "Gian Violi", email = "96206151+gfvioli@users.noreply.github.com" },
-    { name = "Ion Koutsouris", email = "15728914+ion-elgreco@users.noreply.github.com" },
-]
-license = { file = "LICENSE" }
-classifiers = [
-    "License :: OSI Approved :: Apache Software License",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-    "Programming Language :: Python :: 3.14",
-]
-keywords = [
-    "dagster",
-    "deltalake",
-    "delta",
-    "datalake",
-    "pyarrow",
-    "polars",
-    "io manager",
-    "databricks",
-    "unity catalog",
-]
 dependencies = ["dagster-delta", "dagster-unity-catalog-polars"]
+
+[tool.uv]
+package = false
 
 [tool.uv.workspace]
 members = ["libraries/*"]
@@ -36,12 +20,91 @@ dagster-delta = { workspace = true }
 dagster-unity-catalog-polars = { workspace = true }
 
 [dependency-groups]
-
 dev = [
     "polars>=1.37.0,<3",
     "deltalake>=1.2.1,<2",
     "pyarrow<=27",
-    "pyright<2",
+    "pyright>=1.1.393,<2",
     "pytest>=8.3.4",
     "ruff>=0.9.5",
 ]
+
+[tool.pyright]
+typeCheckingMode = "basic"
+reportUnknownMemberType = false
+# dagster-delta keeps fallback imports for older dagster versions (try/except
+# ModuleNotFoundError) which cannot resolve against the installed version.
+reportMissingImports = false
+pythonVersion = "3.13"
+exclude = [
+    "**/.*",
+    "**/__pycache__",
+    "**/node_modules",
+    "**/build",
+    "**/dist",
+    "**/venv",
+]
+
+[tool.ruff]
+force-exclude = true
+line-length = 100
+target-version = "py313"
+extend-exclude = [".ipynb"]
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "W",
+    "N",
+    "D",
+    "UP",
+    "ANN",
+    "A",
+    "COM",
+    "C4",
+    "ICN",
+    "PT",
+    "SIM",
+    "ARG",
+    "TD",
+    "ERA",
+    "NPY",
+    "I",
+]
+ignore = [
+    "D100",
+    "D104",
+    "D107",
+    "D203",
+    "D205",
+    "D206",
+    "D213",
+    "D400",
+    "D401",
+    "D413",
+    "D415",
+    "E501",
+    "E712",
+    "PT011",
+    "ANN002",
+    "ANN003",
+    "ANN204",
+    "C416",
+    "COM812",
+    "TD003",
+]
+# Allow autofix for all enabled rules (when `--fix`) is provided.
+fixable = ["ALL"]
+# Allow unused variables when underscore-prefixed.
+dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
+
+[tool.ruff.lint.per-file-ignores]
+"**/dagster_*_tests/**/*.py" = ["D100", "D103", "B018", "ANN001"]
+
+[tool.ruff.lint.flake8-annotations]
+suppress-none-returning = true
+
+[tool.ruff.lint.pydocstyle]
+# Use Google-style docstrings.
+convention = "google"
