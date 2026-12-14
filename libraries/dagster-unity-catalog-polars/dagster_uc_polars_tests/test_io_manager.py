@@ -93,7 +93,8 @@ def test_load_input_single_partition(manager, mock_read) -> None:
     context = _input_context(
         upstream_metadata={**UPSTREAM_METADATA, "partition_expr": "part"},
         asset_key=AssetKey("my_asset"),
-        partition_key="b",
+        # older dagster versions (e.g. 1.8) only populate asset partitions from a key range
+        asset_partition_key_range=PartitionKeyRange("b", "b"),
         asset_partitions_def=PARTITIONS_DEF,
     )
     manager.load_input(context)
@@ -104,7 +105,7 @@ def test_load_input_single_partition_escapes_quotes(manager, mock_read) -> None:
     context = _input_context(
         upstream_metadata={**UPSTREAM_METADATA, "partition_expr": "part"},
         asset_key=AssetKey("my_asset"),
-        partition_key="o'neil",
+        asset_partition_key_range=PartitionKeyRange("o'neil", "o'neil"),
         asset_partitions_def=PARTITIONS_DEF,
     )
     manager.load_input(context)
