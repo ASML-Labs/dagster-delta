@@ -34,8 +34,13 @@ def merge_execute(
         raise Exception("merge predicate was not provided")
 
     target_alias = merge_config.target_alias
+    partition_predicate: str | None = None
 
     if partition_filters is not None:
+        if target_alias is None:
+            raise ValueError(
+                "`target_alias` must be set on `MergeConfig` when merging a partitioned asset.",
+            )
         partition_predicate = create_predicate(partition_filters, target_alias=target_alias)
 
         predicate = f"({predicate}) AND ({partition_predicate})"
@@ -58,7 +63,11 @@ def merge_execute(
     elif merge_type == MergeType.upsert:
         return merger.when_matched_update_all().when_not_matched_insert_all().execute()
     elif merge_type == MergeType.replace_delete_unmatched:
-        return merger.when_matched_update_all().when_not_matched_by_source_delete().execute()
+        return (
+            merger.when_matched_update_all()
+            .when_not_matched_by_source_delete(predicate=partition_predicate)
+            .execute()
+        )
     elif merge_type == MergeType.custom:
         if merge_operations_config is not None:
             operations_config = merge_operations_config
@@ -67,14 +76,30 @@ def merge_execute(
         else:
             raise Exception("merge operations config was not provided")
         operations_config = MergeOperationsConfig.model_validate(operations_config)
-        return apply_merge_operations(merger, operations_config).execute()
+        return apply_merge_operations(
+            merger,
+            operations_config,
+            partition_predicate=partition_predicate,
+        ).execute()
     else:
         raise NotImplementedError
+
+
+def _scope_predicate(
+    user_predicate: str | None,
+    partition_predicate: str | None,
+) -> str | None:
+    if partition_predicate is None:
+        return user_predicate
+    if user_predicate is None:
+        return partition_predicate
+    return f"({user_predicate}) AND ({partition_predicate})"
 
 
 def apply_merge_operations(
     merger: TableMerger,
     operations_config: MergeOperationsConfig,
+    partition_predicate: str | None = None,
 ) -> TableMerger:
     if operations_config.when_not_matched_insert is not None:
         for match in operations_config.when_not_matched_insert:
@@ -111,14 +136,14 @@ def apply_merge_operations(
     if operations_config.when_not_matched_by_source_delete is not None:
         for match in operations_config.when_not_matched_by_source_delete:
             merger = merger.when_not_matched_by_source_delete(
-                predicate=match.predicate,
+                predicate=_scope_predicate(match.predicate, partition_predicate),
             )
 
     if operations_config.when_not_matched_by_source_update is not None:
         for match in operations_config.when_not_matched_by_source_update:
             merger = merger.when_not_matched_by_source_update(
                 updates=match.updates,
-                predicate=match.predicate,
+                predicate=_scope_predicate(match.predicate, partition_predicate),
             )
 
     return merger
