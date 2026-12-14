@@ -1,4 +1,5 @@
 from collections.abc import Iterable, Sequence
+from datetime import UTC
 from typing import cast
 
 try:
@@ -14,6 +15,9 @@ from dagster._core.storage.db_io_manager import TablePartitionDimension
 from deltalake.schema import Field as DeltaField
 from deltalake.schema import PrimitiveType, Schema
 from deltalake.table import FilterLiteralType
+
+_DATETIME_TYPES = frozenset({"timestamp", "timestamp_ntz", "date"})
+_INTEGER_TYPES = frozenset({"byte", "short", "integer", "long"})
 
 
 def partition_dimensions_to_dnf(
@@ -33,7 +37,7 @@ def partition_dimensions_to_dnf(
                 "Currently only column names are supported as partition expressions",
             )
         if isinstance(field.type, PrimitiveType):
-            if field.type.type in ["timestamp", "date"]:
+            if field.type.type in _DATETIME_TYPES:
                 filter_ = _time_window_partition_dnf(
                     partition_dimension,
                     field.type.type,
@@ -42,7 +46,7 @@ def partition_dimensions_to_dnf(
                     parts.extend(filter_)
                 else:
                     parts.append(filter_)
-            elif field.type.type in ["string", "integer"]:
+            elif field.type.type == "string" or field.type.type in _INTEGER_TYPES:
                 field_date_format = date_format.get(field.name) if date_format is not None else None
                 filter_ = _value_dnf(
                     partition_dimension,
@@ -65,7 +69,7 @@ def _value_dnf(
     table_partition: TablePartitionDimension,
     date_format: str | None = None,
     field_type: str | None = None,
-) -> list[tuple[str, str, int | str]] | tuple[str, str, Sequence[str]] | tuple[str, str, str]:  # noqa: ANN202
+) -> list[FilterLiteralType] | FilterLiteralType:
     # ", ".join(f"'{partition}'" for partition in table_partition.partitions)  # noqa: ERA001
     if (
         isinstance(table_partition.partitions, list)
@@ -88,7 +92,7 @@ def _value_dnf(
         start_dt = start_dt.strftime(date_format)
         end_dt = end_dt.strftime(date_format)
 
-        if field_type == "integer":
+        if field_type in _INTEGER_TYPES:
             start_dt = int(start_dt)
             end_dt = int(end_dt)
         return [
@@ -98,13 +102,18 @@ def _value_dnf(
 
     else:
         partition = cast(Sequence[str], table_partition.partitions)
-        partition = list(set(partition))
-        if not partition:
+        unique_partitions = list(set(partition))
+        if not unique_partitions:
             return []
-        if len(partition) > 1:
-            return (table_partition.partition_expr, "in", partition)
+        values: list[int] | list[str] = (
+            [int(p) for p in unique_partitions]
+            if field_type in _INTEGER_TYPES
+            else unique_partitions
+        )
+        if len(values) > 1:
+            return (table_partition.partition_expr, "in", values)
         else:
-            return (table_partition.partition_expr, "=", partition[0])
+            return (table_partition.partition_expr, "=", values[0])
 
 
 def _time_window_partition_dnf(
@@ -118,6 +127,11 @@ def _time_window_partition_dnf(
     else:
         partition = cast(TimeWindow, table_partition.partitions)
         start_dt, end_dt = partition
+        if data_type == "timestamp":
+            if start_dt.tzinfo is not None:
+                start_dt = start_dt.astimezone(UTC)
+            if end_dt.tzinfo is not None:
+                end_dt = end_dt.astimezone(UTC)
         start_dt, end_dt = start_dt.replace(tzinfo=None), end_dt.replace(tzinfo=None)
 
     if data_type == "date":
