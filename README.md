@@ -222,11 +222,7 @@ Set a SQL `predicate` filter (and/or `table_version`) when loading an input in `
 ```python
 @dg.asset(
     io_manager_key="deltalake_io_manager",
-    ins={
-        "upstream_asset": dg.AssetIn(
-            metadata={"predicate": "flag in ('red','white','blue')"}
-        )
-    },
+    ins={"upstream_asset": dg.AssetIn(metadata={"predicate": "flag in ('red','white','blue')"})},
 )
 def my_asset(upstream_asset) -> pl.DataFrame: ...
 ```
@@ -250,9 +246,7 @@ import dagster as dg
         "root_name": "asset_partitioned",
     },
 )
-def asset_partitioned_1(
-    upstream_1: pl.DataFrame, upstream_2: pl.DataFrame
-) -> pl.DataFrame: ...
+def asset_partitioned_1(upstream_1: pl.DataFrame, upstream_2: pl.DataFrame) -> pl.DataFrame: ...
 
 
 @dg.asset(
@@ -262,9 +256,7 @@ def asset_partitioned_1(
         "root_name": "asset_partitioned",
     },
 )
-def asset_partitioned_2(
-    upstream_3: pl.DataFrame, upstream_4: pl.DataFrame
-) -> pl.DataFrame: ...
+def asset_partitioned_2(upstream_3: pl.DataFrame, upstream_4: pl.DataFrame) -> pl.DataFrame: ...
 ```
 
 Effectively this would be the flow:

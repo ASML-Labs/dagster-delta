@@ -1,10 +1,20 @@
+### Repository layout
+
+This repository is a [uv workspace](https://docs.astral.sh/uv/concepts/projects/workspaces/).
+The root is not a package; each library under `libraries/` is versioned and released independently:
+
+- `libraries/dagster-delta`
+- `libraries/dagster-unity-catalog-polars`
+
+Shared ruff and pyright configuration lives in the root `pyproject.toml` and is extended by each library.
+
 ### Steps to contribute:
 
-
-1. Install python minimum python 3.10, with pyenv for example.
-2. Run ```make .venv``` for local venv, then ```source .venv/bin/activate```
-3. Linting, formatting, typechecking with ```make pre-commit```
-4. Run tests with ```pytest .```
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/). Python 3.11 or newer is required; uv installs it for you if needed.
+2. Run ```uv sync``` from the repository root to create the shared `.venv` with all libraries and dev dependencies.
+3. Linting, formatting and type checking for the whole repository: ```make pre-commit```
+4. Run the tests of a library from its directory, the same way CI does, for example:
+   ```cd libraries/dagster-delta && uv run pytest```
 
 
 ### Pull requests
