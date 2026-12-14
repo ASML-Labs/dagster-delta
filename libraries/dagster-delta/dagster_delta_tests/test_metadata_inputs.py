@@ -283,6 +283,8 @@ def test_lakefs_link_emitted_in_base_handle_output(monkeypatch):
     assert logged["lakefs_link"].value == (
         "https://lakefs.example.com/repositories/repo/objects?ref=main&path=public/my_table/"
     )
+
+
 def test_pyarrow_io_manager_predicate_unpartitioned_and_partitioned(io_manager):
     @asset
     def upstream_unpartitioned() -> pa.Table:
