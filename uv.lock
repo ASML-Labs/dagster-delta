@@ -11,7 +11,7 @@ resolution-markers = [
 [manifest]
 members = [
     "dagster-delta",
-    "dagster-delta-repo",
+    "dagster-delta-workspace",
     "dagster-unity-catalog-polars",
 ]
 
@@ -274,26 +274,26 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "dagster", specifier = ">=1.8,<2.0" },
+    { name = "dagster", specifier = ">=1.13,<2.0" },
     { name = "deltalake", specifier = ">=1.0.0" },
     { name = "pendulum", specifier = ">=3.0.0" },
-    { name = "polars", marker = "extra == 'polars'", specifier = ">=1.31.0,<3.0" },
+    { name = "polars", marker = "extra == 'polars'", specifier = ">=1.31,<3" },
 ]
 provides-extras = ["polars"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "deltalake", specifier = ">=1.2.1" },
-    { name = "polars", specifier = ">=1.37.0" },
-    { name = "pyarrow" },
-    { name = "pyright", specifier = "<2" },
+    { name = "deltalake", specifier = ">=1.2.1,<2" },
+    { name = "polars", specifier = ">=1.37.0,<3" },
+    { name = "pyarrow", specifier = "<=27" },
+    { name = "pyright", specifier = ">=1.1.393,<2" },
     { name = "pytest", specifier = ">=8.3.4" },
     { name = "ruff", specifier = ">=0.9.5" },
 ]
 
 [[package]]
-name = "dagster-delta-repo"
-version = "0.6.1"
+name = "dagster-delta-workspace"
+version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "dagster-delta" },
@@ -321,7 +321,7 @@ dev = [
     { name = "deltalake", specifier = ">=1.2.1,<2" },
     { name = "polars", specifier = ">=1.37.0,<3" },
     { name = "pyarrow", specifier = "<=27" },
-    { name = "pyright", specifier = "<2" },
+    { name = "pyright", specifier = ">=1.1.393,<2" },
     { name = "pytest", specifier = ">=8.3.4" },
     { name = "ruff", specifier = ">=0.9.5" },
 ]
@@ -359,7 +359,7 @@ source = { editable = "libraries/dagster-unity-catalog-polars" }
 dependencies = [
     { name = "dagster" },
     { name = "databricks-sdk" },
-    { name = "databricks-sql-connector" },
+    { name = "databricks-sql-connector", extra = ["pyarrow"] },
     { name = "polars" },
     { name = "pydantic" },
 ]
@@ -368,24 +368,22 @@ dependencies = [
 dev = [
     { name = "pyright" },
     { name = "pytest" },
-    { name = "pytest-custom-exit-code" },
     { name = "ruff" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "dagster", specifier = ">=1.11,<2.0" },
+    { name = "dagster", specifier = ">=1.13,<2.0" },
     { name = "databricks-sdk", specifier = ">=0.40.0" },
-    { name = "databricks-sql-connector", specifier = ">=4.0.0" },
-    { name = "polars", specifier = ">=1.31" },
+    { name = "databricks-sql-connector", extras = ["pyarrow"], specifier = ">=4.0.0" },
+    { name = "polars", specifier = ">=1.31,<3" },
     { name = "pydantic", specifier = ">=2.9.2" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "pyright", specifier = ">=1.1.393" },
+    { name = "pyright", specifier = ">=1.1.393,<2" },
     { name = "pytest", specifier = ">=8.3.4" },
-    { name = "pytest-custom-exit-code" },
     { name = "ruff", specifier = ">=0.9.5" },
 ]
 
@@ -422,6 +420,11 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/1b/b0/e2d573b8f27212699e651aa3c4fcef49046ba712fe025faffc1e5f022db4/databricks_sql_connector-4.2.3.tar.gz", hash = "sha256:01ebeeaaa85a84bc3910e3fd1ddf969c56ce0e5f825dc84881a65d16eaa681b6", size = 186274, upload-time = "2025-12-18T19:41:38.481Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f7/70/db8dfef0fbd0af5bb74d04126a53ae1ed06d3d350f863d97efab229675a5/databricks_sql_connector-4.2.3-py3-none-any.whl", hash = "sha256:0baa351c46a05f81722bef32f8a1de6a5aee86490ee8ec67254370dcd36e9e10", size = 212344, upload-time = "2025-12-18T19:41:37.058Z" },
+]
+
+[package.optional-dependencies]
+pyarrow = [
+    { name = "pyarrow" },
 ]
 
 [[package]]
@@ -1401,18 +1404,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/79/42/bb4641652e58dedeac2ec51abc1f8cae4fee4ec63899a0999016229a0f2a/pytest-9.2.0.tar.gz", hash = "sha256:97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b", size = 1797555, upload-time = "2026-10-27T21:30:20.728Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/51/39/1f5d8c8877a0fa327db959c19341d4be61660de1ab6b7391f9eb805bcd67/pytest-9.2.0-py3-none-any.whl", hash = "sha256:07acdcf88ec174f907dc01af70bf52d49b014bbab03faeeade31c96b18c2e588", size = 411776, upload-time = "2026-10-27T21:30:19.131Z" },
-]
-
-[[package]]
-name = "pytest-custom-exit-code"
-version = "0.3.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "pytest" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/92/9d/e1eb0af5e96a5c34f59b9aa69dfb680764420fe60f2ec28cfbc5339f99f8/pytest-custom_exit_code-0.3.0.tar.gz", hash = "sha256:51ffff0ee2c1ddcc1242e2ddb2a5fd02482717e33a2326ef330e3aa430244635", size = 3633, upload-time = "2019-08-07T09:45:15.781Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/35/a0/effb6cbbccfd1c106c572d3d619b3418d71093afb4cd4f91f51e6a1799d2/pytest_custom_exit_code-0.3.0-py3-none-any.whl", hash = "sha256:6e0ce6e57ce3a583cb7e5023f7d1021e19dfec22be41d9ad345bae2fc61caf3b", size = 4055, upload-time = "2019-08-07T09:45:13.767Z" },
 ]
 
 [[package]]

@@ -96,7 +96,7 @@ defs = Definitions(
 
 ## Special metadata configurations
 
-The write options `mode`, `schema_mode`, `writer_properties`, `commit_properties`, `merge_predicate`, and `merge_operations_config` can be set in the asset definition metadata or overridden at runtime using `context.add_output_metadata(...)`. Resolution order is: runtime metadata -> definition metadata -> IO manager config.
+The write options `mode`, `schema_mode`, `writer_properties`, `commit_properties`, `table_configuration`, `merge_predicate`, and `merge_operations_config` can be set in the asset definition metadata or overridden at runtime using `context.add_output_metadata(...)`. Resolution order is: runtime metadata -> definition metadata -> IO manager config.
 
 ```python
 @dg.asset(
@@ -217,16 +217,12 @@ def my_asset(upstream_asset) -> pl.DataFrame: ...
 ```
 
 ### **Set** the `predicate` to filter rows on read
-Set a SQL `predicate` filter when loading an input in `DeltaLakePolarsIOManager`. Works with or without partitions (combined with partition filters using `AND` when partitioned).
+Set a SQL `predicate` filter (and/or `table_version`) when loading an input in `DeltaLakePolarsIOManager` or `DeltaLakePyarrowIOManager`. Works with or without partitions (combined with partition filters using `AND` when partitioned).
 
 ```python
 @dg.asset(
     io_manager_key="deltalake_io_manager",
-    ins={
-        "upstream_asset": dg.AssetIn(
-            metadata={"predicate": "flag in ('red','white','blue')"}
-        )
-    },
+    ins={"upstream_asset": dg.AssetIn(metadata={"predicate": "flag in ('red','white','blue')"})},
 )
 def my_asset(upstream_asset) -> pl.DataFrame: ...
 ```
@@ -250,9 +246,7 @@ import dagster as dg
         "root_name": "asset_partitioned",
     },
 )
-def asset_partitioned_1(
-    upstream_1: pl.DataFrame, upstream_2: pl.DataFrame
-) -> pl.DataFrame: ...
+def asset_partitioned_1(upstream_1: pl.DataFrame, upstream_2: pl.DataFrame) -> pl.DataFrame: ...
 
 
 @dg.asset(
@@ -262,9 +256,7 @@ def asset_partitioned_1(
         "root_name": "asset_partitioned",
     },
 )
-def asset_partitioned_2(
-    upstream_3: pl.DataFrame, upstream_4: pl.DataFrame
-) -> pl.DataFrame: ...
+def asset_partitioned_2(upstream_3: pl.DataFrame, upstream_4: pl.DataFrame) -> pl.DataFrame: ...
 ```
 
 Effectively this would be the flow:

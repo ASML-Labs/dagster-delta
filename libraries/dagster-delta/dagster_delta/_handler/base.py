@@ -1,4 +1,5 @@
 import logging
+import re
 from abc import abstractmethod
 from typing import Any, Generic, TypeVar, cast
 from urllib.parse import quote
@@ -121,6 +122,7 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
                 "schema_mode",
                 "writer_properties",
                 "commit_properties",
+                "table_configuration",
             ],
         )
 
@@ -134,8 +136,7 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
         writer_properties_from_metadata = keys_from_metadata.get("writer_properties", None)
         commit_properties_from_metadata = keys_from_metadata.get("commit_properties", None)
 
-        definition_metadata = context.definition_metadata or {}
-        additional_table_config = definition_metadata.get("table_configuration", {})
+        additional_table_config = keys_from_metadata.get("table_configuration") or {}
         if connection.table_config is not None:
             table_config = connection.table_config | additional_table_config
         else:
@@ -293,14 +294,22 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
         connection: TableConnection,
     ) -> T:
         """Loads the input as a arro3 Table or RecordBatchReader."""
+        definition_metadata = (
+            context.definition_metadata if context.definition_metadata is not None else {}
+        )
+        predicate_expr = definition_metadata.get("predicate")
+        version = definition_metadata.get("table_version")
+
         table = DeltaTable(
             table_uri=connection.table_uri,
             storage_options=connection.storage_options,
+            version=version,
         )
         logger.debug("Connection timeout duration %s", connection.storage_options.get("timeout"))
 
         date_format = extract_date_format_from_partition_definition(context)
         predicate = None
+        partition_filters = None
         if table_slice.partition_dimensions is not None:
             partition_filters = partition_dimensions_to_dnf(
                 partition_dimensions=table_slice.partition_dimensions,
@@ -308,11 +317,11 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
                 date_format=date_format,
             )
 
-            if partition_filters is not None:
-                ## Convert partition_filter to predicate
-                predicate = create_predicate(partition_filters)
+        if partition_filters is not None or predicate_expr is not None:
+            ## Convert partition_filter to predicate
+            predicate = create_predicate(partition_filters, predicate_expr)
 
-                logger.debug("Dataset input predicate %s", predicate)
+            logger.debug("Dataset input predicate %s", predicate)
 
         if table_slice.columns is not None:
             cleaned_columns = [f"`{col}`" for col in table_slice.columns]
@@ -322,6 +331,15 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
         query = f"SELECT {col_select} FROM tbl"
         if predicate is not None:
             query = f"{query} WHERE {predicate}"
+
+        logger.info(
+            "using query: %s",
+            re.sub(
+                r"\btbl\b",
+                context.asset_key.parts[-1] if context.has_asset_key else "tbl",
+                query,
+            ),
+        )
         data = QueryBuilder().register("tbl", table).execute(query)
 
         return self.from_arrow(data, context.dagster_type.typing_type)

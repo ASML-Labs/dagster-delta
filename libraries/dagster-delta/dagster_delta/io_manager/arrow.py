@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from typing import Any
 
 import dagster as dg
 from arro3.core import RecordBatchReader, Table
@@ -16,6 +17,15 @@ class DeltaLakePyarrowIOManager(BaseDeltaLakeIOManager):  # noqa: D101
     def type_handlers() -> Sequence[DbTypeHandler]:  # noqa: D102
         return [_DeltaLakePyArrowTypeHandler()]
 
+    @staticmethod
+    def default_load_type() -> type | None:  # noqa: D102
+        try:
+            import pyarrow as pa
+
+            return pa.Table
+        except ImportError:
+            return Table
+
 
 class _DeltaLakePyArrowTypeHandler(DeltalakeBaseArrowTypeHandler[ArrowTypes]):  # noqa: D101
     def from_arrow(
@@ -28,15 +38,19 @@ class _DeltaLakePyArrowTypeHandler(DeltalakeBaseArrowTypeHandler[ArrowTypes]):  
         if target_type == Table:
             return data.read_all()
 
+        if target_type == RecordBatchReader:
+            return data
+
         try:
             import pyarrow as pa
 
-            if target_type == pa.Table:
+            if target_type in (pa.Table, Any):
                 return pa.table(data)
             elif target_type == pa.RecordBatchReader:
                 return pa.RecordBatchReader.from_stream(data)
         except ImportError:
-            pass
+            if target_type is Any:
+                return data.read_all()
         return data
 
     def to_arrow(

@@ -4,11 +4,11 @@ version = "0.6.1"
 description = "Deltalake IO Managers for Dagster with pyarrow and Polars support."
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["dagster>=1.8,<2.0", "deltalake>=1.0.0", "pendulum>=3.0.0"]
+dependencies = ["dagster>=1.13,<2.0", "deltalake>=1.0.0", "pendulum>=3.0.0"]
 authors = [{ name = "Ion Koutsouris" }]
+license = "Apache-2.0"
 license-files = ["LICENSE", "other_licenses/elementl LICENSE"]
 classifiers = [
-    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -25,146 +25,25 @@ keywords = [
 ]
 
 [project.optional-dependencies]
-polars = ["polars>=1.31.0,<3.0"]
+polars = ["polars>=1.31,<3"]
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
-
-[tool.pyright]
-
-typeCheckingMode = 'basic'
-reportUnknownMemberType = false
-exclude = [
-    ".bzr",
-    ".direnv",
-    ".eggs",
-    ".git",
-    ".git-rewrite",
-    ".hg",
-    ".mypy_cache",
-    ".nox",
-    ".pants.d",
-    ".pytype",
-    ".ruff_cache",
-    ".svn",
-    ".tox",
-    ".venv",
-    "__pypackages__",
-    "_build",
-    "buck-out",
-    "build",
-    "dist",
-    "node_modules",
-    "venv",
-]
-venvPath = "."
-venv = ".venv"
-reportMissingImports = false
-pythonVersion = "3.13"
-
-[tool.ruff]
-
-force-exclude = true
-lint.select = [
-    "E",
-    "F",
-    "W",
-    "N",
-    "D",
-    "UP",
-    "ANN",
-    "A",
-    "COM",
-    "C4",
-    "ICN",
-    "PT",
-    "SIM",
-    "ARG",
-    "TD",
-    "ERA",
-    "NPY",
-    "I",
-]
-
-lint.ignore = [
-    "D100",
-    "D104",
-    "D107",
-    "D203",
-    "D205",
-    "D206",
-    "D213",
-    "D400",
-    "D401",
-    "D413",
-    "D415",
-    "E501",
-    "E712",
-    "PT011",
-    "ANN002",
-    "ANN003",
-    "ANN204",
-    "C416",
-    "COM812",
-    "TD003",
-]
-
-
-# Allow autofix for all enabled rules (when `--fix`) is provided.
-lint.fixable = ["ALL"]
-
-# Allow unused variables when underscore-prefixed.
-lint.dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
-
-# Exclude a variety of commonly ignored directories.
-exclude = [
-    ".bzr",
-    ".direnv",
-    ".eggs",
-    ".git",
-    ".git-rewrite",
-    ".hg",
-    ".mypy_cache",
-    ".nox",
-    ".pants.d",
-    ".pytype",
-    ".ruff_cache",
-    ".svn",
-    ".tox",
-    ".venv",
-    "__pypackages__",
-    "_build",
-    ".ipynb",
-    "buck-out",
-    "build",
-    "dist",
-    "node_modules",
-    "venv",
-]
-# Same as Black.
-line-length = 100
-
-# Assume Python 3.13
-target-version = "py313"
-
-[tool.ruff.lint.flake8-annotations]
-suppress-none-returning = true
-
-[tool.ruff.lint.per-file-ignores]
-"dagster_delta_tests/*.py" = ["D100", "D103", "B018", "ANN001"]
-
-
-[tool.ruff.lint.pydocstyle]
-# Use Google-style docstrings.
-convention = "google"
 
 [dependency-groups]
 dev = [
-    "polars>=1.37.0",
-    "deltalake>=1.2.1",
-    "pyarrow",
-    "pyright<2",
+    "polars>=1.37.0,<3",
+    "deltalake>=1.2.1,<2",
+    "pyarrow<=27",
+    "pyright>=1.1.393,<2",
     "pytest>=8.3.4",
     "ruff>=0.9.5",
 ]
+
+# Shared configuration lives in the workspace root pyproject.toml.
+[tool.pyright]
+extends = "../../pyproject.toml"
+
+[tool.ruff]
+extend = "../../pyproject.toml"
