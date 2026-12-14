@@ -4,8 +4,11 @@ import pyarrow as pa
 import pytest
 from dagster import (
     AssetIn,
+    DailyPartitionsDefinition,
     Out,
     asset,
+    build_input_context,
+    build_output_context,
     graph,
     materialize,
     op,
@@ -13,6 +16,9 @@ from dagster import (
 from deltalake import DeltaTable
 
 from dagster_delta import DeltaLakePyarrowIOManager, LocalConfig
+from dagster_delta._handler.utils.date_format import (
+    extract_date_format_from_partition_definition,
+)
 
 
 @pytest.fixture
@@ -151,3 +157,43 @@ def test_deltalake_pyarrow_io_manager_with_columns_metadata(io_manager):
         resources={"io_manager": io_manager},
     )
     assert res.success
+
+
+def test_table_configuration_metadata_overrides_io_manager_config(tmp_path):
+    io_manager = DeltaLakePyarrowIOManager(
+        root_uri=str(tmp_path),
+        storage_options=LocalConfig(),
+        table_config={
+            "delta.enableChangeDataFeed": "false",
+            "delta.deletedFileRetentionDuration": "interval 7 days",
+        },
+    )
+
+    @asset(metadata={"table_configuration": {"delta.enableChangeDataFeed": "true"}})
+    def table_with_override() -> pa.Table:
+        return pa.Table.from_pydict({"a": [1, 2, 3]})
+
+    res = materialize([table_with_override], resources={"io_manager": io_manager})
+    assert res.success
+
+    dt = DeltaTable(os.path.join(tmp_path, "public/table_with_override"))
+    cfg = dt.metadata().configuration
+    assert cfg["delta.enableChangeDataFeed"] == "true"
+    assert cfg["delta.deletedFileRetentionDuration"] == "interval 7 days"
+
+
+def test_extract_date_format_input_context_missing_partition_expr():
+    partitions_def = DailyPartitionsDefinition(start_date="2024-01-01")
+    upstream_output = build_output_context(
+        asset_key="upstream",
+        partition_key="2024-01-01",
+        definition_metadata={},
+    )
+    input_ctx = build_input_context(
+        asset_key="upstream",
+        partition_key="2024-01-01",
+        upstream_output=upstream_output,
+        asset_partitions_def=partitions_def,
+    )
+    with pytest.raises(ValueError, match="partition_expr"):
+        extract_date_format_from_partition_definition(input_ctx)
