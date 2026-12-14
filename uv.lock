@@ -359,7 +359,7 @@ source = { editable = "libraries/dagster-unity-catalog-polars" }
 dependencies = [
     { name = "dagster" },
     { name = "databricks-sdk" },
-    { name = "databricks-sql-connector" },
+    { name = "databricks-sql-connector", extra = ["pyarrow"] },
     { name = "polars" },
     { name = "pydantic" },
 ]
@@ -376,7 +376,7 @@ dev = [
 requires-dist = [
     { name = "dagster", specifier = ">=1.11,<2.0" },
     { name = "databricks-sdk", specifier = ">=0.40.0" },
-    { name = "databricks-sql-connector", specifier = ">=4.0.0" },
+    { name = "databricks-sql-connector", extras = ["pyarrow"], specifier = ">=4.0.0" },
     { name = "polars", specifier = ">=1.31" },
     { name = "pydantic", specifier = ">=2.9.2" },
 ]
@@ -422,6 +422,11 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/1b/b0/e2d573b8f27212699e651aa3c4fcef49046ba712fe025faffc1e5f022db4/databricks_sql_connector-4.2.3.tar.gz", hash = "sha256:01ebeeaaa85a84bc3910e3fd1ddf969c56ce0e5f825dc84881a65d16eaa681b6", size = 186274, upload-time = "2025-12-18T19:41:38.481Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/f7/70/db8dfef0fbd0af5bb74d04126a53ae1ed06d3d350f863d97efab229675a5/databricks_sql_connector-4.2.3-py3-none-any.whl", hash = "sha256:0baa351c46a05f81722bef32f8a1de6a5aee86490ee8ec67254370dcd36e9e10", size = 212344, upload-time = "2025-12-18T19:41:37.058Z" },
+]
+
+[package.optional-dependencies]
+pyarrow = [
+    { name = "pyarrow" },
 ]
 
 [[package]]
