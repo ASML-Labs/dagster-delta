@@ -58,3 +58,16 @@ def test_deltalake_io_manager_with_client_config(tmp_path, io_manager):
         dt = DeltaTable(os.path.join(tmp_path, "add_one/result"))
         out_df = dt.to_pyarrow_table(engine="datafusion")
         assert out_df["a"].to_pylist() == [2, 3, 4]
+
+
+def test_client_config_backoff_str_dict():
+    config = ClientConfig(
+        timeout="10s",
+        backoff_config=BackoffConfig(init_backoff="10s", max_backoff="60s", base=1.2),
+    )
+    assert config.str_dict() == {
+        "timeout": "10s",
+        "backoff_config.init_backoff": "10s",
+        "backoff_config.max_backoff": "60s",
+        "backoff_config.base": "1.2",
+    }

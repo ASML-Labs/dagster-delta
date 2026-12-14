@@ -232,15 +232,19 @@ class ClientConfig(Config):
         str_dict: dict[str, str] = {}
         for key, value in model_dump.items():
             if value is not None:
-                if isinstance(value, BackoffConfig):
+                if key == "backoff_config" and self.backoff_config is not None:
                     ## delta-rs uses custom config keys for the BackOffConfig
                     ## https://delta-io.github.io/delta-rs/integrations/object-storage/special_configuration/
-                    if value.base is not None:
-                        str_dict["backoff_config.base"] = str(value.base)
-                    if value.max_backoff is not None:
-                        str_dict["backoff_config.max_backoff"] = str(value.max_backoff)
-                    if value.init_backoff is not None:
-                        str_dict["backoff_config.init_backoff"] = str(value.init_backoff)
+                    if self.backoff_config.base is not None:
+                        str_dict["backoff_config.base"] = str(self.backoff_config.base)
+                    if self.backoff_config.max_backoff is not None:
+                        str_dict["backoff_config.max_backoff"] = str(
+                            self.backoff_config.max_backoff,
+                        )
+                    if self.backoff_config.init_backoff is not None:
+                        str_dict["backoff_config.init_backoff"] = str(
+                            self.backoff_config.init_backoff,
+                        )
                 else:
                     str_dict[key] = str(value)
         return str_dict
@@ -333,7 +337,7 @@ class MergeOperationsConfig(Config):
     when_not_matched_insert: list[WhenNotMatchedInsert] | None = None
     when_not_matched_insert_all: list[WhenNotMatchedInsertAll] | None = None
     when_matched_update: list[WhenMatchedUpdate] | None = None
-    when_matched_update_all: list[OperationAllConfig] | None = None
+    when_matched_update_all: list[WhenMatchedUpdateAll] | None = None
     when_matched_delete: list[WhenMatchedDelete] | None = None
     when_not_matched_by_source_delete: list[WhenNotMatchedBySourceDelete] | None = None
     when_not_matched_by_source_update: list[WhenNotMatchedBySourceUpdate] | None = None
