@@ -9,7 +9,15 @@ from dagster import (
 )
 from deltalake import DeltaTable
 
-from dagster_delta import BackoffConfig, ClientConfig, DeltaLakePyarrowIOManager, LocalConfig
+from dagster_delta import (
+    AzureConfig,
+    BackoffConfig,
+    ClientConfig,
+    DeltaLakePyarrowIOManager,
+    GcsConfig,
+    LocalConfig,
+    S3Config,
+)
 
 
 @pytest.fixture
@@ -70,4 +78,35 @@ def test_client_config_backoff_str_dict():
         "backoff_config.init_backoff": "10s",
         "backoff_config.max_backoff": "60s",
         "backoff_config.base": "1.2",
+    }
+
+
+def test_client_config_http2_keep_alive_options():
+    config = ClientConfig(
+        http2_keep_alive_interval=10,
+        http2_keep_alive_timeout=20,
+        http2_keep_alive_while_idle=True,
+    )
+    assert config.str_dict() == {
+        "http2_keep_alive_interval": "10s",
+        "http2_keep_alive_timeout": "20s",
+        "http2_keep_alive_while_idle": "True",
+    }
+
+
+def test_storage_configs_exclude_provider_and_unset_defaults():
+    assert LocalConfig().str_dict() == {}
+    assert S3Config().str_dict() == {}
+    assert AzureConfig().str_dict() == {}
+    assert GcsConfig().str_dict() == {}
+
+    s3 = S3Config(
+        region="us-east-1",
+        imdsv1_fallback=True,
+        virtual_hosted_style_request=True,
+    )
+    assert s3.str_dict() == {
+        "region": "us-east-1",
+        "imdsv1_fallback": "True",
+        "virtual_hosted_style_request": "True",
     }
