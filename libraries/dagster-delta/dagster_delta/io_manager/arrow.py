@@ -12,13 +12,45 @@ from dagster_delta.io_manager.base import (
 )
 
 
-class DeltaLakePyarrowIOManager(BaseDeltaLakeIOManager):  # noqa: D101
+class DeltaLakePyarrowIOManager(BaseDeltaLakeIOManager):
+    """IO manager that reads and writes Delta tables as Arrow data.
+
+    Assets can return `pyarrow.Table`, `pyarrow.RecordBatchReader`, `arro3.core.Table` or
+    `arro3.core.RecordBatchReader` (or any object implementing the Arrow PyCapsule stream
+    interface). Inputs are loaded as the annotated type; inputs without an annotation are loaded
+    as `pyarrow.Table`, or as `arro3.core.Table` when PyArrow isn't installed.
+
+    Examples:
+        ```python
+        import dagster as dg
+        import pyarrow as pa
+        from dagster_delta import DeltaLakePyarrowIOManager, LocalConfig
+
+
+        @dg.asset(key_prefix=["my_schema"])  # stored at <root_uri>/my_schema/my_table
+        def my_table() -> pa.Table: ...
+
+
+        defs = dg.Definitions(
+            assets=[my_table],
+            resources={
+                "io_manager": DeltaLakePyarrowIOManager(
+                    root_uri="/data/delta",
+                    storage_options=LocalConfig(),
+                ),
+            },
+        )
+        ```
+    """
+
     @staticmethod
-    def type_handlers() -> Sequence[DbTypeHandler]:  # noqa: D102
+    def type_handlers() -> Sequence[DbTypeHandler]:
+        """Returns the type handlers used by this IO manager."""
         return [_DeltaLakePyArrowTypeHandler()]
 
     @staticmethod
-    def default_load_type() -> type | None:  # noqa: D102
+    def default_load_type() -> type | None:
+        """Returns the type used to load inputs that have no type annotation."""
         try:
             import pyarrow as pa
 

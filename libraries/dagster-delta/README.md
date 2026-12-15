@@ -1,284 +1,63 @@
 # dagster-delta
-Dagster deltalake implementation for Pyarrow & Polars. Originally forked from dagster-deltalake with customizations.
 
-The IO Managers support partition mapping, custom write modes, special metadata configuration for advanced use cases.
+[![PyPI](https://img.shields.io/pypi/v/dagster-delta)](https://pypi.org/project/dagster-delta/)
+[![Docs](https://img.shields.io/badge/docs-asml--labs.github.io-blue)](https://asml-labs.github.io/dagster-delta/)
 
-The supported write modes:
+Delta Lake IO managers for [Dagster](https://dagster.io/), with support for Polars and PyArrow.
+Built on [delta-rs](https://delta-io.github.io/delta-rs/), so no Spark or JVM is needed.
+Originally forked from `dagster-deltalake`.
 
-- **error**
-- **append**
-- **overwrite**
-- **ignore**
-- **merge**
-- **create_or_replace**
+**📖 Documentation: https://asml-labs.github.io/dagster-delta/**
 
-## Merge
+- Write modes: `error`, `append`, `overwrite` (partition-aware), `ignore`, `merge`,
+  `create_or_replace` and `replace_table_with_data`
+- Delta Lake MERGE with predefined types (upsert, deduplicate insert, ...) or fully custom clauses
+- Static, time-window and multi-dimensional partitions, including partition mappings
+- Per-asset overrides through definition or runtime metadata
+- Column selection, row predicates and time travel on inputs
+- Streaming writes from Polars `LazyFrame`s
 
-dagster-delta supports MERGE execution with a couple pre-defined MERGE types (dagster_delta.config.MergeType):
+## Installation
 
-- **deduplicate_insert**  <- Deduplicates on write
-- **update_only**  <- updates only the matches records
-- **upsert**  <- updates existing matches and inserts non matched records
-- **replace_and_delete_unmatched** <- updates existing matches and deletes unmatched
-- **custom** <- custom Merge with MergeOperationsConfig
-
-Example:
-```python
-from dagster_delta import DeltaLakePolarsIOManager, WriteMode, MergeConfig, MergeType
-
-
-@asset(
-    key_prefix=["my_schema"]  # will be used as the schema (parent folder) in Delta Lake
-)
-def my_table() -> pl.DataFrame:  # the name of the asset will be the table name
-    ...
-
-
-defs = Definitions(
-    assets=[my_table],
-    resources={
-        "io_manager": DeltaLakePolarsIOManager(
-            root_uri="s3://bucket",
-            mode=WriteMode.merge,  # or just "merge"
-            merge_config=MergeConfig(
-                merge_type=MergeType.upsert,
-                predicate="s.a = t.a",
-                source_alias="s",
-                target_alias="t",
-            ),
-        )
-    },
-)
+```bash
+pip install "dagster-delta[polars]"   # Polars + PyArrow IO managers
+pip install dagster-delta             # PyArrow IO manager only
 ```
 
-Custom merge (gives full control)
-```python
-from dagster_delta import (
-    DeltaLakePolarsIOManager,
-    WriteMode,
-    MergeConfig,
-    MergeType,
-    MergeOperationsConfig,
-    WhenNotMatchedInsertAll,
-    WhenMatchedUpdateAll,
-)
-
-
-@asset(
-    key_prefix=["my_schema"]  # will be used as the schema (parent folder) in Delta Lake
-)
-def my_table() -> pl.DataFrame:  # the name of the asset will be the table name
-    ...
-
-
-defs = Definitions(
-    assets=[my_table],
-    resources={
-        "io_manager": DeltaLakePolarsIOManager(
-            root_uri="s3://bucket",
-            mode=WriteMode.merge,  # or just "merge"
-            merge_config=MergeConfig(
-                merge_type=MergeType.custom,
-                predicate="s.a = t.a",
-                source_alias="s",
-                target_alias="t",
-                merge_operations_config=MergeOperationsConfig(
-                    when_not_matched_insert_all=[
-                        WhenNotMatchedInsertAll(predicate="s.price > 600")
-                    ],
-                    when_matched_update_all=[WhenMatchedUpdateAll()],
-                ),
-            ),
-        )
-    },
-)
-```
-
-## Special metadata configurations
-
-The write options `mode`, `schema_mode`, `writer_properties`, `commit_properties`, `merge_predicate`, and `merge_operations_config` can be set in the asset definition metadata or overridden at runtime using `context.add_output_metadata(...)`. Resolution order is: runtime metadata -> definition metadata -> IO manager config.
+## Quick example
 
 ```python
-@dg.asset(
-    io_manager_key="deltalake_io_manager",
-    metadata={"mode": "append"},
-)
-def my_asset(context: dg.AssetExecutionContext) -> pl.DataFrame:
-    context.add_output_metadata({"mode": "overwrite", "schema_mode": "overwrite"})
-    ...
-```
-
-### **Add** additional `table_configuration`
-Specify additional table configurations for `configuration` in `write_deltalake`.
-
-```python
-@dg.asset(
-    io_manager_key="deltalake_io_manager",
-    metadata={"table_configuration": {"delta.enableChangeDataFeed": "true"}},
-)
-def my_asset() -> pl.DataFrame: ...
-```
-
-### **Overwrite** the write `mode`
-Override the write `mode` to be used in `write_deltalake`.
-
-```python
-@dg.asset(
-    io_manager_key="deltalake_io_manager",
-    metadata={"mode": "append"},
-)
-def my_asset() -> pl.DataFrame: ...
-```
-
-### **Overwrite** the `commit_properties`
-Override the `commit_properties` to be used in `write_deltalake` (e.g. `custom_metadata`).
-
-```python
-@dg.asset(
-    io_manager_key="deltalake_io_manager",
-    metadata={"commit_properties": {"custom_metadata": {"owner": "John Doe"}}},
-)
-def my_asset() -> pl.DataFrame: ...
-```
-
-### **Overwrite** the write `schema_mode`
-Override the `schema_mode` to be used in `write_deltalake`.
-
-```python
-@dg.asset(
-    io_manager_key="deltalake_io_manager",
-    metadata={"schema_mode": "merge"},
-)
-def my_asset() -> pl.DataFrame: ...
-```
-
-### **Overwrite** the `writer_properties`
-Override the `writer_properties` to be used in `write_deltalake`.
-
-```python
-@dg.asset(
-    io_manager_key="deltalake_io_manager",
-    metadata={
-        "writer_properties": {
-            "compression": "SNAPPY",
-        }
-    },
-)
-def my_asset() -> pl.DataFrame: ...
-```
-
-### **Overwrite** the `merge_predicate`
-Override the `merge_predicate` to be used with `merge` execution.
-
-```python
-@dg.asset(
-    io_manager_key="deltalake_io_manager",
-    metadata={"merge_predicate": "s.foo = t.foo AND s.bar = t.bar"},
-)
-def my_asset() -> pl.DataFrame: ...
-```
-
-### **Overwrite** the `merge_operations_config`
-Override the `merge_operations_config` to be used with `custom` `merge` execution.
-
-```python
-@dg.asset(
-    io_manager_key="deltalake_io_manager",
-    metadata={
-        "merge_operations_config": MergeOperationsConfig(
-            when_not_matched_insert_all=[WhenNotMatchedInsertAll()],
-            when_matched_update_all=[WhenMatchedUpdateAll()],
-        ).model_dump(),
-    },
-)
-def my_asset() -> pl.DataFrame: ...
-```
-
-### **Overwrite** the `schema`
-Override the `schema` of where the table will be saved
-
-```python
-@dg.asset(
-    io_manager_key="deltalake_io_manager",
-    metadata={"schema": "custom_db_schema"},
-)
-def my_asset() -> pl.DataFrame: ...
-```
-
-### **Set** the `columns` that need to be read
-Override the `columns` to only load these columns in
-
-```python
-@dg.asset(
-    io_manager_key="deltalake_io_manager",
-    ins={"upstream_asset": dg.AssetIn(metadata={"columns": ["foo", "bar"]})},
-)
-def my_asset(upstream_asset) -> pl.DataFrame: ...
-```
-
-### **Set** the `predicate` to filter rows on read
-Set a SQL `predicate` filter when loading an input in `DeltaLakePolarsIOManager`. Works with or without partitions (combined with partition filters using `AND` when partitioned).
-
-```python
-@dg.asset(
-    io_manager_key="deltalake_io_manager",
-    ins={"upstream_asset": dg.AssetIn(metadata={"predicate": "flag in ('red','white','blue')"})},
-)
-def my_asset(upstream_asset) -> pl.DataFrame: ...
-```
-
-### **Override** table name using `root_name`
-
-Instead of using the asset_name for the table name it's possible to set a custom table name using the `root_name` in the asset definition metadata.
-
-This is useful where you have two or multiple assets who have the same table structure, but each asset is a subset of the full table partition_definition, and it wasn't possible to combine this into a single asset due to requiring different underlying Op logic and/or upstream assets:
-
-```python
-import polars as pl
 import dagster as dg
+import polars as pl
+from dagster_delta import DeltaLakePolarsIOManager, S3Config
 
 
-@dg.asset(
-    io_manager_key="deltalake_io_manager",
-    partitions_def=dg.StaticPartitionsDefinition(["a", "b"]),
-    metadata={
-        "partition_expr": "foo",
-        "root_name": "asset_partitioned",
+@dg.asset(key_prefix=["sales"])  # stored at s3://bucket/lake/sales/orders
+def orders() -> pl.DataFrame:
+    return pl.DataFrame({"order_id": [1, 2, 3], "amount": [10.0, 25.5, 7.25]})
+
+
+defs = dg.Definitions(
+    assets=[orders],
+    resources={
+        "io_manager": DeltaLakePolarsIOManager(
+            root_uri="s3://bucket/lake",
+            storage_options=S3Config(region="eu-west-1"),
+        ),
     },
 )
-def asset_partitioned_1(upstream_1: pl.DataFrame, upstream_2: pl.DataFrame) -> pl.DataFrame: ...
-
-
-@dg.asset(
-    partitions_def=dg.StaticPartitionsDefinition(["c", "d"]),
-    metadata={
-        "partition_expr": "foo",
-        "root_name": "asset_partitioned",
-    },
-)
-def asset_partitioned_2(upstream_3: pl.DataFrame, upstream_4: pl.DataFrame) -> pl.DataFrame: ...
 ```
 
-Effectively this would be the flow:
+See the [documentation](https://asml-labs.github.io/dagster-delta/) for storage configuration,
+write modes, merges, partitioning and metadata overrides.
 
-```
+## Packages in this repository
 
-                 {static_partition_def: [a,b]}
-┌───────────┐
-│upstream 1 ├─┐ ┌────────────────────────┐
-└───────────┘ │ │                        │            write to storage on partition (a,b)
-┌───────────┐ └─►   asset_partitioned_1  ├──────────────────────┐
-│upstream 2 ├───►                        │                      │
-└───────────┘   └────────────────────────┘       ┌──────────────▼──────────────────┐
-                                                 │                     partitions  │
-                                                 │  asset_partitioned:             │
-                                                 │                     [a,b,c,d]   │
-┌───────────┐   ┌────────────────────────┐       └──────────────▲──────────────────┘
-│upstream 3 ├──┐│                        │                      │
-└───────────┘  └►   asset_partitioned_2  │                      │
-┌───────────┐ ┌─►                        ├──────────────────────┘
-│upstream 4 ├─┘ └────────────────────────┘            write to storage on partition (c,d)
-└───────────┘
-                 {static_partition_def: [c,d]}
+| Package | Description |
+| --- | --- |
+| [`dagster-delta`](https://pypi.org/project/dagster-delta/) | Delta Lake IO managers (Polars and PyArrow) and a `DeltaTableResource`. |
+| [`dagster-unity-catalog-polars`](https://pypi.org/project/dagster-unity-catalog-polars/) | Read-only input manager that loads Databricks Unity Catalog tables into Polars. |
 
-```
+## Contributing
+
+See [CONTRIBUTING.MD](https://github.com/ASML-Labs/dagster-delta/blob/main/CONTRIBUTING.MD).

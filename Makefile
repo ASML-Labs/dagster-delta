@@ -28,6 +28,14 @@ pre-commit:
 	@echo "${GREEN}Running static type checks...${RESET}"
 	uv run pyright .
 
+.PHONY: docs-serve
+docs-serve: ## Serve the documentation site locally with live reload
+	uv run --group docs zensical serve
+
+.PHONY: docs-build
+docs-build: ## Build the documentation site into ./site
+	uv run --group docs zensical build --clean
+
 .PHONY: clean
 clean: ## Remove environment and the caches
 	@rm -rf .venv/

@@ -17,6 +17,17 @@ Shared ruff and pyright configuration lives in the root `pyproject.toml` and is 
 4. Run the tests of a library from its directory, the same way CI does, for example:
    ```cd libraries/dagster-delta && uv run pytest```
 
+### Documentation
+
+The documentation site is built with [Zensical](https://zensical.org/) from the `docs/` folder and `mkdocs.yml`.
+The API reference is generated from docstrings, so write them in Google style with Markdown code fences.
+
+- Preview with live reload: ```make docs-serve``` (served at http://localhost:8000)
+- Build the site: ```make docs-build```
+
+When you change user-facing behaviour, update the relevant page under `docs/` in the same pull request.
+The site is published to GitHub Pages on every push to `main`.
+
 
 ### Pull requests
 

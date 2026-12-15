@@ -65,10 +65,28 @@ jobs:
     with:
       working_directory: ./libraries/dagster-unity-catalog-polars
 
+  # Builds the documentation site in strict mode so broken links, missing pages and
+  # API reference errors (docstrings are rendered too) fail the PR. Fast enough to
+  # run unconditionally. Deployment happens in docs.yml.
+  docs:
+    name: docs build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.11"
+
+      - name: Build documentation
+        run: uv run --locked --only-group docs zensical build --clean --strict
+
   ci-success:
     name: ci-success
     if: always()
-    needs: [changes, dagster-delta, dagster-unity-catalog-polars]
+    needs: [changes, dagster-delta, dagster-unity-catalog-polars, docs]
     runs-on: ubuntu-latest
     steps:
       - name: Check results

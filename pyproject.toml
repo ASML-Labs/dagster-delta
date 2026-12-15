@@ -28,6 +28,10 @@ dev = [
     "pytest>=8.3.4",
     "ruff>=0.9.5",
 ]
+docs = [
+    "mkdocstrings-python>=2.0.11",
+    "zensical>=0.1.6,<0.2",
+]
 
 [tool.pyright]
 typeCheckingMode = "basic"
