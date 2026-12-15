@@ -1,5 +1,5 @@
 import logging
-from typing import Any, TypeVar
+from typing import Any, Protocol, TypeVar
 
 from arro3.core.types import ArrowArrayExportable, ArrowStreamExportable
 from deltalake import CommitProperties, DeltaTable, WriterProperties
@@ -96,54 +96,101 @@ def _scope_predicate(
     return f"({user_predicate}) AND ({partition_predicate})"
 
 
+class _HasPredicate(Protocol):
+    predicate: str | None
+
+
+P = TypeVar("P", bound=_HasPredicate)
+
+
+def _split_by_predicate(ops: list[P] | None) -> tuple[list[P], list[P]]:
+    """Split merge clauses into (predicated, unpredicated) while preserving list order."""
+    if not ops:
+        return [], []
+    predicated = [op for op in ops if op.predicate is not None]
+    unpredicated = [op for op in ops if op.predicate is None]
+    return predicated, unpredicated
+
+
 def apply_merge_operations(
     merger: TableMerger,
     operations_config: MergeOperationsConfig,
     partition_predicate: str | None = None,
 ) -> TableMerger:
-    if operations_config.when_not_matched_insert is not None:
-        for match in operations_config.when_not_matched_insert:
-            merger = merger.when_not_matched_insert(
-                predicate=match.predicate,
-                updates=match.updates,
-            )
-    if operations_config.when_not_matched_insert_all is not None:
-        for match in operations_config.when_not_matched_insert_all:
-            merger = merger.when_not_matched_insert_all(
-                predicate=match.predicate,
-                except_cols=match.except_cols,
-            )
-    if operations_config.when_matched_update is not None:
-        for match in operations_config.when_matched_update:
-            merger = merger.when_matched_update(
-                predicate=match.predicate,
-                updates=match.updates,
-            )
+    # Delta Lake evaluates MERGE clauses within each category (WHEN NOT MATCHED,
+    # WHEN MATCHED, WHEN NOT MATCHED BY SOURCE) in registration order — first match wins.
+    # Register predicated clauses before unpredicated catch-alls so catch-alls cannot
+    # shadow more specific clauses, and evaluate predicated deletes before updates.
+    insert_pred, insert_unpred = _split_by_predicate(operations_config.when_not_matched_insert)
+    insert_all_pred, insert_all_unpred = _split_by_predicate(
+        operations_config.when_not_matched_insert_all,
+    )
+    for match in insert_pred:
+        merger = merger.when_not_matched_insert(predicate=match.predicate, updates=match.updates)
+    for match in insert_all_pred:
+        merger = merger.when_not_matched_insert_all(
+            predicate=match.predicate,
+            except_cols=match.except_cols,
+        )
+    for match in insert_unpred:
+        merger = merger.when_not_matched_insert(predicate=match.predicate, updates=match.updates)
+    for match in insert_all_unpred:
+        merger = merger.when_not_matched_insert_all(
+            predicate=match.predicate,
+            except_cols=match.except_cols,
+        )
 
-    if operations_config.when_matched_update_all is not None:
-        for match in operations_config.when_matched_update_all:
-            merger = merger.when_matched_update_all(
-                predicate=match.predicate,
-                except_cols=match.except_cols,
-            )
+    matched_delete_pred, matched_delete_unpred = _split_by_predicate(
+        operations_config.when_matched_delete,
+    )
+    matched_update_pred, matched_update_unpred = _split_by_predicate(
+        operations_config.when_matched_update,
+    )
+    matched_update_all_pred, matched_update_all_unpred = _split_by_predicate(
+        operations_config.when_matched_update_all,
+    )
+    for match in matched_delete_pred:
+        merger = merger.when_matched_delete(predicate=match.predicate)
+    for match in matched_update_pred:
+        merger = merger.when_matched_update(predicate=match.predicate, updates=match.updates)
+    for match in matched_update_all_pred:
+        merger = merger.when_matched_update_all(
+            predicate=match.predicate,
+            except_cols=match.except_cols,
+        )
+    for match in matched_delete_unpred:
+        merger = merger.when_matched_delete(predicate=match.predicate)
+    for match in matched_update_unpred:
+        merger = merger.when_matched_update(predicate=match.predicate, updates=match.updates)
+    for match in matched_update_all_unpred:
+        merger = merger.when_matched_update_all(
+            predicate=match.predicate,
+            except_cols=match.except_cols,
+        )
 
-    if operations_config.when_matched_delete is not None:
-        for match in operations_config.when_matched_delete:
-            merger = merger.when_matched_delete(
-                predicate=match.predicate,
-            )
-
-    if operations_config.when_not_matched_by_source_delete is not None:
-        for match in operations_config.when_not_matched_by_source_delete:
-            merger = merger.when_not_matched_by_source_delete(
-                predicate=_scope_predicate(match.predicate, partition_predicate),
-            )
-
-    if operations_config.when_not_matched_by_source_update is not None:
-        for match in operations_config.when_not_matched_by_source_update:
-            merger = merger.when_not_matched_by_source_update(
-                updates=match.updates,
-                predicate=_scope_predicate(match.predicate, partition_predicate),
-            )
+    source_delete_pred, source_delete_unpred = _split_by_predicate(
+        operations_config.when_not_matched_by_source_delete,
+    )
+    source_update_pred, source_update_unpred = _split_by_predicate(
+        operations_config.when_not_matched_by_source_update,
+    )
+    for match in source_delete_pred:
+        merger = merger.when_not_matched_by_source_delete(
+            predicate=_scope_predicate(match.predicate, partition_predicate),
+        )
+    for match in source_update_pred:
+        merger = merger.when_not_matched_by_source_update(
+            updates=match.updates,
+            predicate=_scope_predicate(match.predicate, partition_predicate),
+        )
+    for match in source_delete_unpred:
+        merger = merger.when_not_matched_by_source_delete(
+            predicate=_scope_predicate(match.predicate, partition_predicate),
+        )
+    for match in source_update_unpred:
+        merger = merger.when_not_matched_by_source_update(
+            updates=match.updates,
+            predicate=_scope_predicate(match.predicate, partition_predicate),
+        )
 
     return merger
