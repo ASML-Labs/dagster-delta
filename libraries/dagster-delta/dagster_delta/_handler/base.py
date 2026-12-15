@@ -2,6 +2,7 @@ import logging
 import re
 from abc import abstractmethod
 from typing import Any, Generic, TypeVar, cast
+from urllib.parse import quote
 
 from arro3.core import RecordBatchReader, Table
 from arro3.core.types import ArrowArrayExportable, ArrowStreamExportable
@@ -211,8 +212,9 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
                 writer_properties=writer_properties,  # type: ignore[reportArgumentType]
                 commit_properties=commit_properties,
             )
+            dt = DeltaTable(connection.table_uri, storage_options=connection.storage_options)
         elif main_save_mode == "create_or_replace":
-            DeltaTable.create(
+            dt = DeltaTable.create(
                 table_uri=connection.table_uri,
                 schema=delta_schema,
                 mode="overwrite",
@@ -248,9 +250,8 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
                 partition_filters=partition_filters,
             )
 
-        dt = DeltaTable(connection.table_uri, storage_options=connection.storage_options)
-
-        output_metadata = {
+        arrow_schema = delta_schema.to_arrow()
+        output_metadata: dict[str, MetadataValue] = {
             # "dagster/table_name": table_slice.table,
             "table_uri": MetadataValue.path(connection.table_uri),
             # "dagster/uri": MetadataValue.path(connection.table_uri),
@@ -259,8 +260,8 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
                     columns=[
                         TableColumn(name=name, type=str(dtype))
                         for name, dtype in zip(
-                            delta_schema.to_arrow().names,
-                            delta_schema.to_arrow().types,
+                            arrow_schema.names,
+                            arrow_schema.types,
                         )
                     ],
                 ),
@@ -274,6 +275,15 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
                 merge_stats.get("num_output_rows", 0),
             )
             output_metadata["merge_stats"] = MetadataValue.json(merge_stats)
+
+        if connection.table_uri.startswith("lakefs://"):
+            # We grab the lakefs endpoint from the object storage options
+            for key, value in connection.storage_options.items():
+                if key.lower() in ["endpoint", "aws_endpoint", "aws_endpoint_url", "endpoint_url"]:
+                    output_metadata["lakefs_link"] = MetadataValue.url(
+                        _convert_uri_to_lakefs_link(connection.table_uri, value),
+                    )
+                    break
 
         context.add_output_metadata(output_metadata)
 
@@ -333,3 +343,17 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
         data = QueryBuilder().register("tbl", table).execute(query)
 
         return self.from_arrow(data, context.dagster_type.typing_type)
+
+
+def _convert_uri_to_lakefs_link(uri: str, lakefs_base_url: str) -> str:
+    """Convert an S3 uri to a link to lakefs"""
+    uri = uri[len("lakefs://") :]
+    parts = uri.split("/", 2)
+    if len(parts) < 3:
+        return "https://error-invalid-s3-uri-format"
+    repository = parts[0]
+    ref = parts[1]
+    path = parts[2]
+    encoded_path = quote(path + "/")
+    https_url = f"{lakefs_base_url.rstrip('/')}/repositories/{repository}/objects?ref={ref}&path={encoded_path}"
+    return https_url

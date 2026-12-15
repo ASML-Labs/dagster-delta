@@ -18,7 +18,7 @@ except ImportError as e:
         "Please install dagster-delta[polars]",
     ) from e
 from arro3.core import RecordBatchReader, Table
-from dagster import InputContext, MetadataValue, OutputContext
+from dagster import InputContext, MetadataValue
 from dagster._core.storage.db_io_manager import (
     DbTypeHandler,
     TableSlice,
@@ -26,6 +26,9 @@ from dagster._core.storage.db_io_manager import (
 
 from dagster_delta._handler.base import (
     DeltalakeBaseArrowTypeHandler,
+)
+from dagster_delta._handler.base import (
+    _convert_uri_to_lakefs_link as _convert_uri_to_lakefs_link,
 )
 from dagster_delta.io_manager.arrow import _DeltaLakePyArrowTypeHandler
 from dagster_delta.io_manager.base import BaseDeltaLakeIOManager, TableConnection
@@ -117,27 +120,6 @@ class _DeltaLakePolarsTypeHandler(DeltalakeBaseArrowTypeHandler[PolarsTypes]):  
         else:
             return df.collect()
 
-    def handle_output(
-        self,
-        context: OutputContext,
-        table_slice: TableSlice,
-        obj: pl.DataFrame | pl.LazyFrame,
-        connection: TableConnection,
-    ):
-        """Writes polars frame as delta table"""
-        super().handle_output(context, table_slice, obj, connection)  # type: ignore[reportArgumentType]
-        metadata = {**context.consume_logged_metadata()}
-
-        if connection.table_uri.startswith("lakefs://"):
-            # We grab the lakefs endpoint from the object storage options
-            for key, value in connection.storage_options.items():
-                if key.lower() in ["endpoint", "aws_endpoint", "aws_endpoint_url", "endpoint_url"]:
-                    metadata["lakefs_link"] = MetadataValue.url(
-                        _convert_uri_to_lakefs_link(connection.table_uri, value),
-                    )
-                    break
-        context.add_output_metadata(metadata)
-
     def get_output_stats(self, obj: PolarsTypes) -> dict[str, MetadataValue]:
         """Returns output stats to be attached to the context.
 
@@ -215,19 +197,3 @@ class DeltaLakePolarsIOManager(BaseDeltaLakeIOManager):
     def default_load_type() -> type | None:
         """Grabs the default load type if no type hint is passed."""
         return pl.DataFrame
-
-
-def _convert_uri_to_lakefs_link(uri: str, lakefs_base_url: str) -> str:
-    """Convert an S3 uri to a link to lakefs"""
-    from urllib.parse import quote
-
-    uri = uri[len("lakefs://") :]
-    parts = uri.split("/", 2)
-    if len(parts) < 3:
-        return "https://error-invalid-s3-uri-format"
-    repository = parts[0]
-    ref = parts[1]
-    path = parts[2]
-    encoded_path = quote(path + "/")
-    https_url = f"{lakefs_base_url.rstrip('/')}/repositories/{repository}/objects?ref={ref}&path={encoded_path}"
-    return https_url

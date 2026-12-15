@@ -1,11 +1,13 @@
 import os
 
+import polars as pl
 import pyarrow as pa
 import pytest
 from dagster import (
     AssetIn,
     DailyPartitionsDefinition,
     Out,
+    OutputContext,
     StaticPartitionsDefinition,
     asset,
     build_input_context,
@@ -14,12 +16,16 @@ from dagster import (
     materialize,
     op,
 )
+from dagster._core.storage.db_io_manager import TableSlice
 from deltalake import DeltaTable
 
+import dagster_delta._handler.base as handler_base
 from dagster_delta import DeltaLakePyarrowIOManager, LocalConfig
 from dagster_delta._handler.utils.date_format import (
     extract_date_format_from_partition_definition,
 )
+from dagster_delta.io_manager.base import TableConnection
+from dagster_delta.io_manager.polars import _convert_uri_to_lakefs_link, _DeltaLakePolarsTypeHandler
 
 
 @pytest.fixture
@@ -198,6 +204,85 @@ def test_extract_date_format_input_context_missing_partition_expr():
     )
     with pytest.raises(ValueError, match="partition_expr"):
         extract_date_format_from_partition_definition(input_ctx)
+
+
+def test_convert_uri_to_lakefs_link():
+    assert (
+        _convert_uri_to_lakefs_link("lakefs://my-repo/main/schema/table", "https://lakefs.example/")
+        == "https://lakefs.example/repositories/my-repo/objects?ref=main&path=schema/table/"
+    )
+    assert (
+        _convert_uri_to_lakefs_link("lakefs://my-repo/main", "https://lakefs.example")
+        == "https://error-invalid-s3-uri-format"
+    )
+
+
+def test_polars_handle_output_does_not_call_consume_logged_metadata(tmp_path, monkeypatch):
+    def fail_consume(*_args, **_kwargs):
+        raise AssertionError("consume_logged_metadata should not be called by handler")
+
+    monkeypatch.setattr(OutputContext, "consume_logged_metadata", fail_consume)
+
+    add_calls = 0
+    real_add = OutputContext.add_output_metadata
+
+    def spy_add(self, metadata) -> None:  # noqa: ANN001
+        nonlocal add_calls
+        add_calls += 1
+        return real_add(self, metadata)
+
+    monkeypatch.setattr(OutputContext, "add_output_metadata", spy_add)
+
+    handler = _DeltaLakePolarsTypeHandler()
+    ctx = build_output_context(
+        asset_key="polars_asset",
+        resource_config={"mode": "overwrite"},
+    )
+    conn = TableConnection(
+        table_uri=os.path.join(tmp_path, "public/polars_asset"),
+        storage_options={},
+        table_config=None,
+    )
+    handler.handle_output(
+        ctx,
+        TableSlice(table="polars_asset", schema="public", database="deltalake"),
+        pl.DataFrame({"a": [1, 2, 3]}),
+        conn,
+    )
+    assert add_calls == 1
+
+
+def test_lakefs_link_emitted_in_base_handle_output(monkeypatch):
+    class FakeDeltaTable:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def version(self) -> int:
+            return 0
+
+    monkeypatch.setattr(handler_base, "write_deltalake", lambda **_kwargs: None)
+    monkeypatch.setattr(handler_base, "DeltaTable", FakeDeltaTable)
+
+    handler = _DeltaLakePolarsTypeHandler()
+    ctx = build_output_context(
+        asset_key="my_table",
+        resource_config={"mode": "overwrite"},
+    )
+    conn = TableConnection(
+        table_uri="lakefs://repo/main/public/my_table",
+        storage_options={"aws_endpoint": "https://lakefs.example.com"},
+        table_config=None,
+    )
+    handler.handle_output(
+        ctx,
+        TableSlice(table="my_table", schema="public", database="deltalake"),
+        pl.DataFrame({"a": [1, 2]}),
+        conn,
+    )
+    logged = ctx.consume_logged_metadata()
+    assert logged["lakefs_link"].value == (
+        "https://lakefs.example.com/repositories/repo/objects?ref=main&path=public/my_table/"
+    )
 
 
 def test_pyarrow_io_manager_predicate_unpartitioned_and_partitioned(io_manager):
