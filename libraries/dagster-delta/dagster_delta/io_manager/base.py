@@ -53,14 +53,28 @@ class _StorageOptionsConfig(TypedDict, total=False):
 
 
 class WriteMode(StrEnum):
-    """Deltalake Write mode"""
+    """Deltalake Write mode."""
 
     error = "error"
+    """Fail if the table already exists."""
+
     append = "append"
+    """Append new rows to the existing table."""
+
     overwrite = "overwrite"
+    """Overwrite existing data (or matching partitions when partitioned)."""
+
     ignore = "ignore"
+    """Silently ignore the write if the table already exists."""
+
     merge = "merge"
+    """Execute a Delta Lake MERGE operation using `merge_config`."""
+
     create_or_replace = "create_or_replace"
+    """DDL-only CREATE OR REPLACE: replaces table schema, partitioning, and table configuration, leaving an empty 0-row table without writing any rows."""
+
+    replace_table_with_data = "replace_table_with_data"
+    """Replaces table schema, partitioning, and table configuration (like `create_or_replace`), then writes the returned rows into the replaced table."""
 
 
 class SchemaMode(StrEnum):
