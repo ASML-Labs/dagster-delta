@@ -285,7 +285,7 @@ provides-extras = ["polars"]
 dev = [
     { name = "deltalake", specifier = ">=1.2.1,<2" },
     { name = "polars", specifier = ">=1.37.0,<3" },
-    { name = "pyarrow", specifier = "<=27" },
+    { name = "pyarrow", specifier = ">=21,<=27" },
     { name = "pyright", specifier = ">=1.1.393,<2" },
     { name = "pytest", specifier = ">=8.3.4" },
     { name = "ruff", specifier = ">=0.9.5" },
@@ -320,7 +320,7 @@ requires-dist = [
 dev = [
     { name = "deltalake", specifier = ">=1.2.1,<2" },
     { name = "polars", specifier = ">=1.37.0,<3" },
-    { name = "pyarrow", specifier = "<=27" },
+    { name = "pyarrow", specifier = ">=21,<=27" },
     { name = "pyright", specifier = ">=1.1.393,<2" },
     { name = "pytest", specifier = ">=8.3.4" },
     { name = "ruff", specifier = ">=0.9.5" },

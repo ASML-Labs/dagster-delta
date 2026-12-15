@@ -1,0 +1,25 @@
+name: scheduled-dependency-check
+
+# Weekly run against the newest dependency versions allowed by each library's
+# specifiers (ignoring uv.lock), to catch breakage from new upstream releases
+# (e.g. dagster, polars, deltalake) before users hit it.
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        working_directory:
+          - ./libraries/dagster-delta
+          - ./libraries/dagster-unity-catalog-polars
+    uses: ./.github/workflows/template-quality-check.yml
+    with:
+      working_directory: ${{ matrix.working_directory }}
+      upgrade: true
