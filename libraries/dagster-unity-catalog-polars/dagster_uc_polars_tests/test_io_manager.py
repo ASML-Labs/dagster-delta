@@ -109,7 +109,24 @@ def test_load_input_single_partition_escapes_quotes(manager, mock_read) -> None:
         asset_partitions_def=PARTITIONS_DEF,
     )
     manager.load_input(context)
-    assert mock_read.last_query.endswith("WHERE `part` = 'o''neil'")
+    # Backslash escape: Databricks SQL reads 'o''neil' as 'o' 'neil' -> 'oneil'.
+    assert mock_read.last_query.endswith("WHERE `part` = 'o\\'neil'")
+
+
+def test_load_input_multiple_partitions_escapes_quotes_and_backslashes(manager, mock_read) -> None:
+    context = _input_context(
+        upstream_metadata={**UPSTREAM_METADATA, "partition_expr": "part"},
+        asset_key=AssetKey("my_asset"),
+        asset_partition_key_range=PartitionKeyRange("c", "back\\slash"),
+        asset_partitions_def=StaticPartitionsDefinition(["c", "o'neil", "back\\slash"]),
+    )
+    manager.load_input(context)
+
+    prefix = "SELECT * FROM `cat`.`sch`.`tbl` WHERE `part` IN ("
+    query = mock_read.last_query
+    assert query.startswith(prefix)
+    values = query[len(prefix) : -1].split(", ")
+    assert sorted(values) == sorted(["'c'", "'o\\'neil'", "'back\\\\slash'"])
 
 
 def test_load_input_multiple_partitions(manager, mock_read) -> None:
