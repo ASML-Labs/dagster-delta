@@ -16,6 +16,7 @@ from deltalake.schema import Field, PrimitiveType, Schema
 
 from dagster_delta import DeltaLakePyarrowIOManager, LocalConfig, WriteMode
 from dagster_delta._handler.utils import partition_dimensions_to_dnf
+from dagster_delta_tests._compat import TO_PYARROW_KWARGS
 
 TablePartitionDimension(
     partitions=TimeWindow(datetime(2020, 1, 2), datetime(2020, 2, 3)),
@@ -100,9 +101,9 @@ def test_deltalake_io_manager_with_parquet_read_options(
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-        out_df = dt.to_pyarrow_table(engine="datafusion")
+        out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
         assert out_df["a"].to_pylist() == [1, 2, 3]
 
         dt = DeltaTable(os.path.join(tmp_path, "add_one/result"))
-        out_df = dt.to_pyarrow_table(engine="datafusion")
+        out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
         assert out_df["a"].to_pylist() == [2, 3, 4]

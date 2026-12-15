@@ -18,6 +18,7 @@ from dagster_delta import (
     LocalConfig,
     S3Config,
 )
+from dagster_delta_tests._compat import TO_PYARROW_KWARGS
 
 
 @pytest.fixture
@@ -60,11 +61,11 @@ def test_deltalake_io_manager_with_client_config(tmp_path, io_manager):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-        out_df = dt.to_pyarrow_table(engine="datafusion")
+        out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
         assert out_df["a"].to_pylist() == [1, 2, 3]
 
         dt = DeltaTable(os.path.join(tmp_path, "add_one/result"))
-        out_df = dt.to_pyarrow_table(engine="datafusion")
+        out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
         assert out_df["a"].to_pylist() == [2, 3, 4]
 
 
