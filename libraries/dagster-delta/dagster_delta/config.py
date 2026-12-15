@@ -16,7 +16,9 @@ class LocalConfig(Config):
 
     def str_dict(self) -> dict[str, str]:
         """Storage options as str dict."""
-        return _to_str_dict(self.model_dump())
+        # Exclude `provider`, which is only used as a Dagster/Pydantic union discriminator
+        # and is not a valid object_store storage option.
+        return _to_str_dict(self.model_dump(exclude={"provider"}))
 
 
 class AzureConfig(Config):
@@ -65,7 +67,9 @@ class AzureConfig(Config):
 
     def str_dict(self) -> dict[str, str]:
         """Storage options as str dict."""
-        return _to_str_dict(self.model_dump())
+        # Exclude `provider`, which is only used as a Dagster/Pydantic union discriminator
+        # and is not a valid object_store storage option.
+        return _to_str_dict(self.model_dump(exclude={"provider"}))
 
 
 class S3Config(Config):
@@ -91,10 +95,10 @@ class S3Config(Config):
     token: str | None = None
     """Token to use for requests (passed to underlying provider)"""
 
-    imdsv1_fallback: bool = False
+    imdsv1_fallback: bool | None = None
     """Allow fall back to ImdsV1"""
 
-    virtual_hosted_style_request: str | None = None
+    virtual_hosted_style_request: bool | None = None
     """Bucket is hosted under virtual-hosted-style URL"""
 
     unsigned_payload: bool | None = None
@@ -114,7 +118,9 @@ class S3Config(Config):
 
     def str_dict(self) -> dict[str, str]:
         """Storage options as str dict."""
-        return _to_str_dict(self.model_dump())
+        # Exclude `provider`, which is only used as a Dagster/Pydantic union discriminator
+        # and is not a valid object_store storage option.
+        return _to_str_dict(self.model_dump(exclude={"provider"}))
 
 
 class GcsConfig(Config):
@@ -136,7 +142,9 @@ class GcsConfig(Config):
 
     def str_dict(self) -> dict[str, str]:
         """Storage options as str dict."""
-        return _to_str_dict(self.model_dump())
+        # Exclude `provider`, which is only used as a Dagster/Pydantic union discriminator
+        # and is not a valid object_store storage option.
+        return _to_str_dict(self.model_dump(exclude={"provider"}))
 
 
 class BackoffConfig(Config):
@@ -179,12 +187,18 @@ class ClientConfig(Config):
     """Only use http1 connections"""
 
     http2_keep_alive_interval: int | None = None
-    """Interval for HTTP2 Ping frames should be sent to keep a connection alive."""
+    """Interval in seconds for HTTP2 Ping frames sent to keep a connection alive.
+
+    Serialized with an `s` suffix (e.g. `10` -> `"10s"`) because Rust `object_store` expects a duration string.
+    """
 
     http2_keep_alive_timeout: int | None = None
-    """Timeout for receiving an acknowledgement of the keep-alive ping."""
+    """Timeout in seconds for receiving an acknowledgement of the keep-alive ping.
 
-    http2_keep_alive_while_idle: int | None = None
+    Serialized with an `s` suffix (e.g. `20` -> `"20s"`) because Rust `object_store` expects a duration string.
+    """
+
+    http2_keep_alive_while_idle: bool | None = None
     """Enable HTTP2 keep alive pings for idle connections"""
 
     http2_only: bool | None = None
@@ -245,6 +259,9 @@ class ClientConfig(Config):
                         str_dict["backoff_config.init_backoff"] = str(
                             self.backoff_config.init_backoff,
                         )
+                elif key in ("http2_keep_alive_interval", "http2_keep_alive_timeout"):
+                    # Rust object_store parses these as Duration strings requiring a unit suffix (e.g. "10s").
+                    str_dict[key] = f"{value}s"
                 else:
                     str_dict[key] = str(value)
         return str_dict
