@@ -26,6 +26,7 @@ from dagster_delta._handler.utils.date_format import (
 )
 from dagster_delta.io_manager.base import TableConnection
 from dagster_delta.io_manager.polars import _convert_uri_to_lakefs_link, _DeltaLakePolarsTypeHandler
+from dagster_delta_tests._compat import TO_PYARROW_KWARGS
 
 
 @pytest.fixture
@@ -66,9 +67,9 @@ def test_deltalake_io_manager_with_ops_rust_writer(tmp_path, io_manager):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-        last_action = next(dt.history(1))
+        last_action = next(iter(dt.history(1)))
         assert last_action["userName"] == "John Doe"
-        out_df = dt.to_pyarrow_table(engine="datafusion")
+        out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
         assert out_df["a"].to_pylist() == result
 
         result.extend([1, 2, 3])
@@ -104,7 +105,7 @@ def test_deltalake_io_manager_with_writer_properties_in_metadata(tmp_path, io_ma
     file = dt.get_add_actions()["path"].to_pylist()[0]
     assert os.path.splitext(os.path.splitext(file)[0])[1] == ".zstd"
 
-    out_df = dt.to_pyarrow_table(engine="datafusion")
+    out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
     assert out_df["a"].to_pylist() == [1, 2, 3]
 
 
@@ -138,13 +139,13 @@ def test_deltalake_io_manager_with_additional_configs(tmp_path, io_manager_with_
 
     dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
 
-    last_action = next(dt.history(1))
+    last_action = next(iter(dt.history(1)))
     assert last_action["userName"] == "John Doe"
 
     file = dt.get_add_actions()["path"].to_pylist()[0]
     assert os.path.splitext(os.path.splitext(file)[0])[1] == ".zstd"
 
-    out_df = dt.to_pyarrow_table(engine="datafusion")
+    out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
     assert out_df["a"].to_pylist() == [1, 2, 3]
 
 

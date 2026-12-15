@@ -5,6 +5,7 @@ from dagster import asset, materialize
 from deltalake import write_deltalake
 
 from dagster_delta import BackoffConfig, ClientConfig, DeltaTableResource, LocalConfig
+from dagster_delta_tests._compat import TO_PYARROW_KWARGS
 
 
 def test_resource(tmp_path):
@@ -25,7 +26,7 @@ def test_resource(tmp_path):
 
     @asset
     def read_table(delta_table: DeltaTableResource):
-        res = delta_table.load().to_pyarrow_table(engine="datafusion")
+        res = delta_table.load().to_pyarrow_table(**TO_PYARROW_KWARGS)
         assert res.equals(data)
 
     materialize(
@@ -68,7 +69,7 @@ def test_resource_versioned(tmp_path):
 
     @asset
     def read_table(delta_table: DeltaTableResource):
-        res = delta_table.load().to_pyarrow_table(engine="datafusion")
+        res = delta_table.load().to_pyarrow_table(**TO_PYARROW_KWARGS)
         assert res.equals(data)
 
     materialize(

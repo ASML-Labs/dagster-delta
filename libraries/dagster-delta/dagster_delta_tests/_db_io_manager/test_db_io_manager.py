@@ -21,6 +21,7 @@ from dagster import (
 from deltalake import DeltaTable
 
 from dagster_delta import DeltaLakePyarrowIOManager
+from dagster_delta_tests._compat import TO_PYARROW_KWARGS
 
 warnings.filterwarnings("ignore")
 
@@ -233,7 +234,7 @@ def test_multi_partitioned_to_multi_partitioned_asset(
 
     dt = DeltaTable(os.path.join(str(tmp_path), "/".join(multi_partitioned_asset_1.key.path)))
 
-    assert pa.table(dt.to_pyarrow_table(engine="datafusion").to_pydict()).sort_by(
+    assert pa.table(dt.to_pyarrow_table(**TO_PYARROW_KWARGS).to_pydict()).sort_by(
         "date_column",
     ) == pa.table(
         pa.concat_tables(multi_partitioned_asset_1_data_all).to_pydict(),
@@ -241,7 +242,7 @@ def test_multi_partitioned_to_multi_partitioned_asset(
 
     dt = DeltaTable(os.path.join(str(tmp_path), "/".join(multi_partitioned_asset_2.key.path)))
     assert dt.metadata().partition_columns == ["color_column", "date_column"]
-    assert pa.table(dt.to_pyarrow_table(engine="datafusion").to_pydict()).sort_by(
+    assert pa.table(dt.to_pyarrow_table(**TO_PYARROW_KWARGS).to_pydict()).sort_by(
         "date_column",
     ) == pa.table(
         pa.concat_tables(multi_partitioned_asset_2_data_all).to_pydict(),
@@ -308,7 +309,7 @@ def test_multi_partitioned_to_single_partitioned_asset_dates(
     assert pa.table(
         single_partitioned_asset_color_data.to_pydict(),
     ).sort_by("date_column") == pa.table(
-        dt.to_pyarrow_table(engine="datafusion").to_pydict(),
+        dt.to_pyarrow_table(**TO_PYARROW_KWARGS).to_pydict(),
     ).sort_by("date_column")
 
 
@@ -353,7 +354,7 @@ def test_multi_partitioned_to_non_partitioned_asset(
     assert pa.table(
         non_partitioned_asset_data.to_pydict(),
     ).sort_by("date_column") == pa.table(
-        dt.to_pyarrow_table(engine="datafusion").to_pydict(),
+        dt.to_pyarrow_table(**TO_PYARROW_KWARGS).to_pydict(),
     ).sort_by("date_column")
 
 
@@ -392,7 +393,7 @@ def test_multi_partitioned_to_multi_partitioned_with_different_dimensions(
 
     dt = DeltaTable(os.path.join(str(tmp_path), "/".join(mapped_multi_partition.key.path)))
     assert dt.metadata().partition_columns == ["date_column", "letter"]
-    actual = pa.table(dt.to_pyarrow_table(engine="datafusion").to_pydict()).select(
+    actual = pa.table(dt.to_pyarrow_table(**TO_PYARROW_KWARGS).to_pydict()).select(
         expected.column_names,
     )
     assert expected == actual
