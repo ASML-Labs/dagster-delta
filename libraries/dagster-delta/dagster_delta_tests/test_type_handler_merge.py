@@ -25,6 +25,8 @@ from dagster_delta import (
 )
 from dagster_delta._handler.merge import merge_execute
 from dagster_delta.config import (
+    WhenMatchedDelete,
+    WhenMatchedUpdate,
     WhenMatchedUpdateAll,
     WhenNotMatchedBySourceDelete,
     WhenNotMatchedBySourceUpdate,
@@ -485,3 +487,119 @@ def test_partitioned_merge_requires_target_alias(tmp_path):
             merge_operations_config=None,
             partition_filters=[("part", "=", "p1")],
         )
+
+
+def test_custom_merge_predicated_delete_not_shadowed_by_update_all(tmp_path):
+    table_path = os.path.join(tmp_path, "public/cdc_table")
+    write_deltalake(
+        table_path,
+        pa.Table.from_pydict({"id": [1, 2], "val": [10, 20], "is_deleted": [False, False]}),
+    )
+
+    @asset
+    def cdc_table() -> pa.Table:
+        return pa.Table.from_pydict(
+            {"id": [1, 2, 3], "val": [100, 200, 300], "is_deleted": [True, False, False]},
+        )
+
+    io_manager = DeltaLakePyarrowIOManager(
+        root_uri=str(tmp_path),
+        storage_options=LocalConfig(),
+        mode=WriteMode.merge,
+        merge_config=MergeConfig(
+            merge_type=MergeType.custom,
+            predicate="s.id = t.id",
+            source_alias="s",
+            target_alias="t",
+            merge_operations_config=MergeOperationsConfig(
+                when_matched_update_all=[WhenMatchedUpdateAll()],
+                when_matched_delete=[WhenMatchedDelete(predicate="s.is_deleted = true")],
+                when_not_matched_insert_all=[
+                    WhenNotMatchedInsertAll(predicate="s.is_deleted = false"),
+                ],
+            ),
+        ),
+    )
+
+    res = materialize([cdc_table], resources={"io_manager": io_manager})
+    assert res.success
+
+    dt = DeltaTable(table_path)
+    data = dt.to_pyarrow_table(engine="datafusion").to_pydict()
+    assert sorted(zip(data["id"], data["val"])) == [(2, 200), (3, 300)]
+
+
+def test_custom_merge_predicated_update_not_shadowed_by_unconditional_delete(tmp_path):
+    table_path = os.path.join(tmp_path, "public/update_or_delete_table")
+    write_deltalake(
+        table_path,
+        pa.Table.from_pydict({"id": [1, 2], "val": [10, 20]}),
+    )
+
+    @asset
+    def update_or_delete_table() -> pa.Table:
+        return pa.Table.from_pydict({"id": [1, 2], "val": [100, 5]})
+
+    io_manager = DeltaLakePyarrowIOManager(
+        root_uri=str(tmp_path),
+        storage_options=LocalConfig(),
+        mode=WriteMode.merge,
+        merge_config=MergeConfig(
+            merge_type=MergeType.custom,
+            predicate="s.id = t.id",
+            source_alias="s",
+            target_alias="t",
+            merge_operations_config=MergeOperationsConfig(
+                when_matched_update=[
+                    WhenMatchedUpdate(predicate="s.val > 50", updates={"val": "s.val"}),
+                ],
+                when_matched_delete=[WhenMatchedDelete()],
+            ),
+        ),
+    )
+
+    res = materialize([update_or_delete_table], resources={"io_manager": io_manager})
+    assert res.success
+
+    dt = DeltaTable(table_path)
+    data = dt.to_pyarrow_table(engine="datafusion").to_pydict()
+    assert sorted(zip(data["id"], data["val"])) == [(1, 100)]
+
+
+def test_custom_merge_predicated_delete_precedes_predicated_update(tmp_path):
+    table_path = os.path.join(tmp_path, "public/cdc_predicated_table")
+    write_deltalake(
+        table_path,
+        pa.Table.from_pydict({"id": [1, 2], "val": [10, 20], "is_deleted": [False, False]}),
+    )
+
+    @asset
+    def cdc_predicated_table() -> pa.Table:
+        return pa.Table.from_pydict(
+            {"id": [1, 2], "val": [100, 200], "is_deleted": [True, False]},
+        )
+
+    io_manager = DeltaLakePyarrowIOManager(
+        root_uri=str(tmp_path),
+        storage_options=LocalConfig(),
+        mode=WriteMode.merge,
+        merge_config=MergeConfig(
+            merge_type=MergeType.custom,
+            predicate="s.id = t.id",
+            source_alias="s",
+            target_alias="t",
+            merge_operations_config=MergeOperationsConfig(
+                when_matched_update=[
+                    WhenMatchedUpdate(predicate="s.val > t.val", updates={"val": "s.val"}),
+                ],
+                when_matched_delete=[WhenMatchedDelete(predicate="s.is_deleted = true")],
+            ),
+        ),
+    )
+
+    res = materialize([cdc_predicated_table], resources={"io_manager": io_manager})
+    assert res.success
+
+    dt = DeltaTable(table_path)
+    data = dt.to_pyarrow_table(engine="datafusion").to_pydict()
+    assert sorted(zip(data["id"], data["val"])) == [(2, 200)]

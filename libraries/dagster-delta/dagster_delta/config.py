@@ -348,7 +348,11 @@ class WhenNotMatchedBySourceUpdate(OperationWithUpdatesConfig):
 class MergeOperationsConfig(Config):
     """Configuration for each merge operation. Only used with merge_type 'custom'.
 
-    If you have multiple when statements of a single operation, they are evaluated in the order as provided in the list.
+    Within each Delta MERGE category (`WHEN NOT MATCHED`, `WHEN MATCHED`, and
+    `WHEN NOT MATCHED BY SOURCE`), clauses with a `predicate` are evaluated before
+    unpredicated catch-all clauses so catch-alls do not shadow more specific rules
+    (and predicated `when_matched_delete` runs before `when_matched_update*`).
+    Multiple clauses within a single list preserve their given order.
     """
 
     when_not_matched_insert: list[WhenNotMatchedInsert] | None = None
