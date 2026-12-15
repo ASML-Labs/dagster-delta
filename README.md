@@ -5,12 +5,13 @@ The IO Managers support partition mapping, custom write modes, special metadata 
 
 The supported write modes:
 
-- **error**
-- **append**
-- **overwrite**
-- **ignore**
-- **merge**
-- **create_or_replace**
+- **error** - fails if the table already exists
+- **append** - appends rows to the existing table
+- **overwrite** - overwrites existing data (or matching partitions when partitioned)
+- **ignore** - silently ignores the write if the table already exists
+- **merge** - executes a Delta Lake MERGE operation using `merge_config`
+- **create_or_replace** - DDL-only `CREATE OR REPLACE`: replaces table schema, partitioning, and table configuration, leaving an empty 0-row table without writing any rows (useful for schema/partition migrations before a normal run)
+- **replace_table_with_data** - replaces table schema, partitioning, and table configuration (like `create_or_replace`), then writes the returned rows into the replaced table
 
 ## Merge
 

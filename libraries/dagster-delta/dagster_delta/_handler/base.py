@@ -197,7 +197,7 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
 
             partition_columns = [dim.partition_expr for dim in table_slice.partition_dimensions]
 
-        if main_save_mode not in ["merge", "create_or_replace"]:
+        if main_save_mode not in ["merge", "create_or_replace", "replace_table_with_data"]:
             if predicate is not None:
                 logger.debug("Using explicit partition predicate: \n%s", predicate)
             write_deltalake(
@@ -214,6 +214,14 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
             )
             dt = DeltaTable(connection.table_uri, storage_options=connection.storage_options)
         elif main_save_mode == "create_or_replace":
+            row_count = _get_row_count(obj)
+            if row_count is not None and row_count > 0:
+                logger.warning(
+                    "WriteMode.create_or_replace is DDL-only and does not write row data "
+                    "(%s rows discarded). Use WriteMode.replace_table_with_data to replace "
+                    "the table definition and write rows.",
+                    row_count,
+                )
             dt = DeltaTable.create(
                 table_uri=connection.table_uri,
                 schema=delta_schema,
@@ -221,6 +229,25 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
                 partition_by=partition_columns,
                 configuration=table_config,
                 storage_options=connection.storage_options,
+                commit_properties=commit_properties,
+            )
+            object_stats = {}
+        elif main_save_mode == "replace_table_with_data":
+            dt = DeltaTable.create(
+                table_uri=connection.table_uri,
+                schema=delta_schema,
+                mode="overwrite",
+                partition_by=partition_columns,
+                configuration=table_config,
+                storage_options=connection.storage_options,
+                commit_properties=commit_properties,
+            )
+            write_deltalake(
+                table_or_uri=dt,
+                data=data,  # type: ignore[reportArgumentType]
+                mode="append",
+                writer_properties=writer_properties,  # type: ignore[reportArgumentType]
+                commit_properties=commit_properties,
             )
         else:
             if merge_config is None:
@@ -357,3 +384,12 @@ def _convert_uri_to_lakefs_link(uri: str, lakefs_base_url: str) -> str:
     encoded_path = quote(path + "/")
     https_url = f"{lakefs_base_url.rstrip('/')}/repositories/{repository}/objects?ref={ref}&path={encoded_path}"
     return https_url
+
+
+def _get_row_count(obj: Any) -> int | None:  # noqa: ANN401
+    """Return row count for materialized tabular objects without consuming lazy streams."""
+    if hasattr(obj, "num_rows"):
+        return int(obj.num_rows)
+    if hasattr(obj, "shape"):
+        return int(obj.shape[0])
+    return None
