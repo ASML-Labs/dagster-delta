@@ -1,0 +1,84 @@
+name: ci
+
+# Single entry point for quality checks. It always runs (no `paths` filter) so
+# that the `ci-success` job reports a status on every PR and can be used as the
+# one required status check in branch protection. Library checks are skipped
+# when a PR does not touch the library or the shared workspace files.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    name: detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      dagster_delta: ${{ steps.filter.outputs.dagster_delta }}
+      dagster_unity_catalog_polars: ${{ steps.filter.outputs.dagster_unity_catalog_polars }}
+    steps:
+      - name: Checkout
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed libraries
+        id: filter
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed="$(git diff --name-only "$BASE_SHA"...HEAD)"
+          echo "Changed files:"
+          echo "$changed"
+
+          # Files that affect every library: workspace config, lockfile, CI itself.
+          shared='^(pyproject\.toml|uv\.lock|\.python-version|\.github/workflows/(ci|template-quality-check)\.yml)$'
+
+          matches() { grep -qE "$shared|^libraries/$1/" <<< "$changed" && echo true || echo false; }
+
+          {
+            echo "dagster_delta=$(matches dagster-delta)"
+            echo "dagster_unity_catalog_polars=$(matches dagster-unity-catalog-polars)"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  dagster-delta:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.dagster_delta == 'true'
+    uses: ./.github/workflows/template-quality-check.yml
+    with:
+      working_directory: ./libraries/dagster-delta
+
+  dagster-unity-catalog-polars:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.dagster_unity_catalog_polars == 'true'
+    uses: ./.github/workflows/template-quality-check.yml
+    with:
+      working_directory: ./libraries/dagster-unity-catalog-polars
+
+  ci-success:
+    name: ci-success
+    if: always()
+    needs: [changes, dagster-delta, dagster-unity-catalog-polars]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          # Skipped library checks are fine; anything failed or cancelled is not.
+          if ! jq -e 'all(.[]; .result == "success" or .result == "skipped")' <<< "$RESULTS" > /dev/null; then
+            echo "One or more required jobs failed or were cancelled."
+            exit 1
+          fi
+          echo "All required jobs succeeded or were skipped."

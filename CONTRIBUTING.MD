@@ -11,6 +11,7 @@ Shared ruff and pyright configuration lives in the root `pyproject.toml` and is 
 ### Steps to contribute:
 
 1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/). Python 3.11 or newer is required; uv installs it for you if needed.
+   The repository's `.python-version` pins local development to Python 3.11, the minimum supported version (CI additionally tests 3.12 to 3.14).
 2. Run ```uv sync``` from the repository root to create the shared `.venv` with all libraries and dev dependencies.
 3. Linting, formatting and type checking for the whole repository: ```make pre-commit```
 4. Run the tests of a library from its directory, the same way CI does, for example:

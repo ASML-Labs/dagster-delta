@@ -6,37 +6,91 @@ on:
       working_directory:
         required: true
         type: string
+      upgrade:
+        description: >-
+          Resolve the newest allowed dependency versions instead of using uv.lock.
+          Used by the scheduled run to detect breakage from new upstream releases.
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
-  check:
+  lint:
+    name: lint
+    if: ${{ !inputs.upgrade }}
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v3
-
-      - name: Install python
-        working-directory: ${{ inputs.working_directory }}
-        run: uv python install 3.11
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.11"
 
       - name: Sync dependencies
-        working-directory: ${{ inputs.working_directory }}
-        run: uv sync
+        run: uv sync --locked
 
       - name: Ruff (lint)
-        working-directory: ${{ inputs.working_directory }}
         run: uv run ruff check
 
       - name: Ruff (formatting)
-        working-directory: ${{ inputs.working_directory }}
         run: uv run ruff format --check .
 
       - name: Pyright
-        working-directory: ${{ inputs.working_directory }}
         run: uv run pyright
 
-      - name: Pytest
+  test:
+    name: test (python ${{ matrix.python-version }}${{ inputs.upgrade && ', upgraded deps' || '' }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+    defaults:
+      run:
         working-directory: ${{ inputs.working_directory }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Sync dependencies
+        run: uv sync ${{ inputs.upgrade && '--upgrade' || '--locked' }}
+
+      - name: Pytest
+        run: uv run pytest
+
+  test-lowest:
+    name: test (python 3.11, lowest direct deps)
+    if: ${{ !inputs.upgrade }}
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working_directory }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.11"
+
+      # Re-resolves every direct dependency to the lowest version allowed by its
+      # specifier, verifying the declared lower bounds (e.g. dagster>=1.13).
+      - name: Sync lowest direct dependencies
+        run: uv sync --resolution lowest-direct
+
+      - name: Pytest
         run: uv run pytest
