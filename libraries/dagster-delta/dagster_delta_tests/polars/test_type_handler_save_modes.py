@@ -14,6 +14,7 @@ from dagster import (
 from deltalake import DeltaTable, write_deltalake
 
 from dagster_delta import DeltaLakePolarsIOManager, LocalConfig, WriteMode
+from dagster_delta_tests._compat import TO_PYARROW_KWARGS
 
 
 @pytest.fixture
@@ -77,7 +78,7 @@ def test_deltalake_io_manager_with_ops_appended(tmp_path, io_manager_append):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-        out_df = dt.to_pyarrow_table(engine="datafusion")
+        out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
         assert sorted(out_df["a"].to_pylist()) == sorted(expected_result1)
 
         expected_result1.extend(expected_result1)
@@ -95,7 +96,7 @@ def test_deltalake_io_manager_with_ops_ignored(tmp_path, io_manager_ignore):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-        out_df = dt.to_pyarrow_table(engine="datafusion")
+        out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
         assert sorted(out_df["a"].to_pylist()) == [1, 2, 3]
 
     dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
@@ -129,11 +130,11 @@ def test_deltalake_io_manager_with_ops_mode_overridden(tmp_path, io_manager):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-        out_df = pl.DataFrame(dt.to_pyarrow_table(engine="datafusion"))
+        out_df = pl.DataFrame(dt.to_pyarrow_table(**TO_PYARROW_KWARGS))
         assert_frame_equal(out_df, a_df_result, check_row_order=False)
 
         dt = DeltaTable(os.path.join(tmp_path, "add_one/result"))
-        out_df = pl.DataFrame(dt.to_pyarrow_table(engine="datafusion"))
+        out_df = pl.DataFrame(dt.to_pyarrow_table(**TO_PYARROW_KWARGS))
         assert_frame_equal(out_df, add_one_result, check_row_order=False)
 
         a_df_result = pl.concat([a_df_result, a_df_result])
@@ -172,7 +173,7 @@ def test_create_or_replace_is_ddl_only_and_warns_on_non_empty_data(tmp_path, cap
     assert [f.name for f in dt.schema().fields] == ["a", "c"]
     assert dt.metadata().partition_columns == []
     assert dt.metadata().configuration["delta.enableChangeDataFeed"] == "true"
-    assert next(dt.history(1))["userName"] == "migrator"
+    assert next(iter(dt.history(1)))["userName"] == "migrator"
 
     mat_events = res.asset_materializations_for_node("migrated_table")
     assert len(mat_events) == 1
@@ -234,11 +235,11 @@ def test_replace_table_with_data_replaces_schema_partitions_and_writes_rows(
     dt = DeltaTable(table_path)
     assert dt.metadata().partition_columns == ["p2"]
     assert dt.metadata().configuration["delta.enableChangeDataFeed"] == "true"
-    assert next(dt.history(1))["userName"] == "replacer"
+    assert next(iter(dt.history(1)))["userName"] == "replacer"
     file_path = dt.get_add_actions()["path"].to_pylist()[0]
     assert os.path.splitext(os.path.splitext(file_path)[0])[1] == ".zstd"
 
-    out_df = dt.to_pyarrow_table(engine="datafusion")
+    out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
     assert sorted(out_df["a"].to_pylist()) == [10, 20]
     assert out_df["p2"].to_pylist() == ["m", "m"]
 

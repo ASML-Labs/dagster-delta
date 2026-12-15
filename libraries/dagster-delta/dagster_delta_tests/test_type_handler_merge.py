@@ -32,6 +32,7 @@ from dagster_delta.config import (
     WhenNotMatchedBySourceUpdate,
     WhenNotMatchedInsertAll,
 )
+from dagster_delta_tests._compat import TO_PYARROW_KWARGS
 
 
 @op(out=Out(metadata={"schema": "a_df2"}))
@@ -109,11 +110,11 @@ def test_deltalake_io_manager_with_ops_rust_writer(tmp_path, merge_type: MergeTy
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-        out_df = dt.to_pyarrow_table(engine="datafusion")
+        out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
         assert sorted(out_df["a"].to_pylist()) == [1, 2, 3]
 
         dt = DeltaTable(os.path.join(tmp_path, "add_one/result"))
-        out_df = dt.to_pyarrow_table(engine="datafusion")
+        out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
         assert sorted(out_df["a"].to_pylist()) == [2, 3, 4]
 
 
@@ -145,11 +146,11 @@ def test_deltalake_io_manager_custom_merge(tmp_path):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df/result"))
-        out_df = dt.to_pyarrow_table(engine="datafusion")
+        out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
         assert sorted(out_df["a"].to_pylist()) == [1, 2, 3]
 
         dt = DeltaTable(os.path.join(tmp_path, "add_one/result"))
-        out_df = dt.to_pyarrow_table(engine="datafusion")
+        out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
         assert sorted(out_df["a"].to_pylist()) == [2, 3, 4]
 
 
@@ -177,11 +178,11 @@ def test_deltalake_io_manager_runtime_metadata_merge_configuration(tmp_path):
         assert res.success
 
         dt = DeltaTable(os.path.join(tmp_path, "a_df2/result"))
-        out_df = dt.to_pyarrow_table(engine="datafusion")
+        out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
         assert sorted(out_df["a"].to_pylist()) == [1, 2, 3]
 
         dt = DeltaTable(os.path.join(tmp_path, "add_one2/result"))
-        out_df = dt.to_pyarrow_table(engine="datafusion")
+        out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
         assert sorted(out_df["a"].to_pylist()) == [2, 3, 4]
 
 
@@ -245,7 +246,7 @@ def _make_partitioned_merge_asset():  # noqa: ANN202
 
 def _read_rows(table_path: str) -> list[tuple[int, str, int]]:
     dt = DeltaTable(table_path)
-    data = dt.to_pyarrow_table(engine="datafusion").to_pydict()
+    data = dt.to_pyarrow_table(**TO_PYARROW_KWARGS).to_pydict()
     return sorted(zip(data["id"], data["part"], data["val"]))
 
 

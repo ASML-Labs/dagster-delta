@@ -8,6 +8,7 @@ from dagster import (
 from deltalake import DeltaTable
 
 from dagster_delta import DeltaLakePyarrowIOManager
+from dagster_delta_tests._compat import TO_PYARROW_KWARGS
 
 
 @asset(
@@ -36,4 +37,4 @@ def test_asset_with_root_name(
 
     dt = DeltaTable(os.path.join(str(tmp_path), "my_schema", "custom_asset"))
 
-    assert data == dt.to_pyarrow_table(engine="datafusion")
+    assert data == dt.to_pyarrow_table(**TO_PYARROW_KWARGS)

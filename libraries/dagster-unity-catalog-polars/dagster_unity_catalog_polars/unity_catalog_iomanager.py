@@ -16,6 +16,15 @@ from .utils import read_uc_table
 PolarsTypes = Union[pl.DataFrame, pl.LazyFrame]  # noqa: UP007
 
 
+def _string_literal(value: str) -> str:
+    """Databricks SQL string literal.
+
+    Uses backslash escapes: in Databricks SQL ``'o''neil'`` is two adjacent literals that are
+    concatenated to ``'oneil'``, so doubling quotes silently changes the value.
+    """
+    return "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+
+
 class DatabricksUnityCatalogInputManager(ConfigurableIOManager):
     """This IOManager can read data from a unity catalog table through a sql warehouse"""
 
@@ -86,12 +95,12 @@ class DatabricksUnityCatalogInputManager(ConfigurableIOManager):
         if context.has_asset_partitions:
             partitions = list(context._asset_partitions_subset.get_partition_keys())  # type: ignore
             if len(partitions) > 1:
-                escaped = [p.replace("'", "''") for p in partitions]
-                values = ", ".join(f"'{p}'" for p in escaped)
+                values = ", ".join(_string_literal(p) for p in partitions)
                 partition_predicate = f"`{metadata['partition_expr']}` IN ({values})"
             elif len(partitions) == 1:
-                escaped = partitions[0].replace("'", "''")
-                partition_predicate = f"`{metadata['partition_expr']}` = '{escaped}'"
+                partition_predicate = (
+                    f"`{metadata['partition_expr']}` = {_string_literal(partitions[0])}"
+                )
         if table is None:
             raise Exception("table not present in metadata")
         if schema is None:
