@@ -268,39 +268,52 @@ class ClientConfig(Config):
 
 
 class MergeType(StrEnum):
-    """Enum of the possible IO Manager merge types
-    - "deduplicate_insert"  <- Deduplicates on write
-    - "update_only"  <- updates only the matches records
-    - "upsert"  <- updates existing matches and inserts non matched records
-    - "replace_and_delete_unmatched" <- updates existing matches and deletes unmatched
-    - "custom" <- requires MergeOperationsConfig to be provided
+    """Predefined MERGE behaviours of the IO manager."""
+
+    deduplicate_insert = "deduplicate_insert"
+    """Insert source rows that don't match any target row (`WHEN NOT MATCHED INSERT *`)."""
+
+    update_only = "update_only"
+    """Update matched target rows; never insert (`WHEN MATCHED UPDATE *`)."""
+
+    upsert = "upsert"
+    """Update matched target rows and insert unmatched source rows."""
+
+    replace_delete_unmatched = "replace_and_delete_unmatched"
+    """Update matched target rows and delete target rows that aren't in the source.
+
+    For partitioned assets, deletes are scoped to the partitions being materialized.
     """
 
-    deduplicate_insert = "deduplicate_insert"  # Deduplicates on write
-    update_only = "update_only"  # updates only the records
-    upsert = "upsert"  # updates and inserts
-    replace_delete_unmatched = "replace_and_delete_unmatched"
     custom = "custom"
+    """Run the clauses defined in a `MergeOperationsConfig`."""
 
 
 class OperationConfig(Config):
     """Basic operation config"""
 
     predicate: str | None = None
+    """Optional SQL condition that must also hold for the clause to apply."""
 
 
 class OperationAllConfig(Config):
     """Configuration for `_all` operations"""
 
     predicate: str | None = None
+    """Optional SQL condition that must also hold for the clause to apply."""
+
     except_cols: list[str] | None = None
+    """Columns to leave out of the `*` update or insert."""
 
 
 class OperationWithUpdatesConfig(Config):
     """Configuration for operations that allow specific column updates"""
 
     updates: dict[str, str]
+    """Mapping of target column to SQL expression, e.g. `{"price": "s.price"}`."""
+
     predicate: str | None = None
+    """Optional SQL condition that must also hold for the clause to apply."""
 
 
 class WhenNotMatchedInsert(OperationWithUpdatesConfig):
@@ -356,12 +369,25 @@ class MergeOperationsConfig(Config):
     """
 
     when_not_matched_insert: list[WhenNotMatchedInsert] | None = None
+    """`WHEN NOT MATCHED [AND predicate] THEN INSERT (...)` clauses."""
+
     when_not_matched_insert_all: list[WhenNotMatchedInsertAll] | None = None
+    """`WHEN NOT MATCHED [AND predicate] THEN INSERT *` clauses."""
+
     when_matched_update: list[WhenMatchedUpdate] | None = None
+    """`WHEN MATCHED [AND predicate] THEN UPDATE SET ...` clauses."""
+
     when_matched_update_all: list[WhenMatchedUpdateAll] | None = None
+    """`WHEN MATCHED [AND predicate] THEN UPDATE *` clauses."""
+
     when_matched_delete: list[WhenMatchedDelete] | None = None
+    """`WHEN MATCHED [AND predicate] THEN DELETE` clauses."""
+
     when_not_matched_by_source_delete: list[WhenNotMatchedBySourceDelete] | None = None
+    """`WHEN NOT MATCHED BY SOURCE [AND predicate] THEN DELETE` clauses."""
+
     when_not_matched_by_source_update: list[WhenNotMatchedBySourceUpdate] | None = None
+    """`WHEN NOT MATCHED BY SOURCE [AND predicate] THEN UPDATE SET ...` clauses."""
 
 
 class MergeConfig(Config):
@@ -371,15 +397,15 @@ class MergeConfig(Config):
     """The type of MERGE to execute."""
 
     predicate: str | None = None
-    """SQL like predicate on how to merge, passed into DeltaTable.merge()
+    """SQL predicate matching source to target rows, e.g. `s.id = t.id`.
 
-    This can also be set on the asset definition metadata using the `merge_predicate` key"""
+    Can be overridden per asset with the `merge_predicate` metadata key."""
 
     source_alias: str | None = None
     """Alias for the source table"""
 
     target_alias: str | None = None
-    """Alias for the target table"""
+    """Alias for the target table. Required when merging partitioned assets."""
 
     error_on_type_mismatch: bool = True
     """specify if merge will return error if data types are mismatching"""

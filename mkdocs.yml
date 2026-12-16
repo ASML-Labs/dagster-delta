@@ -1,0 +1,99 @@
+site_name: dagster-delta
+site_description: Delta Lake IO managers for Dagster, with Polars and PyArrow support.
+site_url: https://asml-labs.github.io/dagster-delta/
+repo_url: https://github.com/ASML-Labs/dagster-delta
+repo_name: ASML-Labs/dagster-delta
+edit_uri: edit/main/docs/
+copyright: Licensed under Apache-2.0
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - User guide:
+      - Storage configuration: guide/storage.md
+      - Write modes: guide/write-modes.md
+      - Merge: guide/merge.md
+      - Partitioning: guide/partitioning.md
+      - Reading inputs: guide/reading.md
+      - Metadata overrides: guide/metadata.md
+      - Table locations and naming: guide/table-locations.md
+  - Unity Catalog (Polars): unity-catalog.md
+  - API reference:
+      - dagster-delta: reference/dagster-delta.md
+      - dagster-unity-catalog-polars: reference/dagster-unity-catalog-polars.md
+  - Contributing: contributing.md
+
+theme:
+  name: material
+  custom_dir: docs-overrides
+  features:
+    - content.code.copy
+    - content.action.edit
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+# Versioned docs are deployed with mike (see .github/workflows/docs.yml). Each
+# dagster-delta minor release gets its own version (e.g. 0.6); `latest` points at the
+# newest release and `dev` tracks main.
+extra:
+  version:
+    provider: mike
+    default: latest
+    alias: true
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets:
+      check_paths: true
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - toc:
+      permalink: true
+
+plugins:
+  - search
+  - mike:
+      canonical_version: latest
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths:
+            - libraries/dagster-delta
+            - libraries/dagster-unity-catalog-polars
+          options:
+            docstring_style: google
+            show_source: false
+            show_root_heading: true
+            show_root_full_path: false
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+            members_order: source
+            inherited_members: true
+            merge_init_into_class: true
+            separate_signature: true
+            show_signature_annotations: true
+            signature_crossrefs: true
+            filters:
+              - "!^_"
+              - "!^str_dict$"
