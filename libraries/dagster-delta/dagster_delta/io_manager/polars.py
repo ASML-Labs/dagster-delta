@@ -86,17 +86,25 @@ class _DeltaLakePolarsTypeHandler(DeltalakeBaseArrowTypeHandler[PolarsTypes]):  
 
         predicate = None
         partition_filters = None
-        if table_slice.partition_dimensions is not None:
-            partition_filters = partition_dimensions_to_dnf(
-                partition_dimensions=table_slice.partition_dimensions,
-                table_schema=table.schema(),
-                date_format=date_format,
-            )
-        if partition_filters is not None or predicate_expr is not None:
-            ## Convert partition_filter to predicate
-            predicate = create_predicate(partition_filters, predicate_expr)
+        has_empty_partition = bool(table_slice.partition_dimensions) and any(
+            not dim.partitions for dim in table_slice.partition_dimensions or ()
+        )
+        if has_empty_partition:
+            # A partitioned input whose partition mapping resolved to 0 partitions must
+            # return 0 rows rather than falling through to an unfiltered full-table scan.
+            predicate = "FALSE"
+        else:
+            if table_slice.partition_dimensions is not None:
+                partition_filters = partition_dimensions_to_dnf(
+                    partition_dimensions=table_slice.partition_dimensions,
+                    table_schema=table.schema(),
+                    date_format=date_format,
+                )
+            if partition_filters is not None or predicate_expr is not None:
+                ## Convert partition_filter to predicate
+                predicate = create_predicate(partition_filters, predicate_expr)
 
-            logger.debug("Dataset input predicate %s", predicate)
+                logger.debug("Dataset input predicate %s", predicate)
         if table_slice.columns is not None:
             cleaned_columns = [f"`{col}`" for col in table_slice.columns]
         col_select = ",".join(cleaned_columns) if table_slice.columns is not None else "*"
