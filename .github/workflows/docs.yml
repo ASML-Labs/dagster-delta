@@ -1,26 +1,32 @@
 name: docs
 
-# Publishes the documentation site to GitHub Pages. PRs are validated by the `docs`
-# job in ci.yml; this workflow only deploys.
+# Publishes versioned documentation with mike to the gh-pages branch, which GitHub Pages
+# serves. PRs are validated by the `docs` job in ci.yml; this workflow only deploys.
 #
-# One-time setup: Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+#   push to main                 -> "dev"
+#   tag dagster_delta-X.Y.Z      -> "X.Y" (+ "latest" alias)
+#
+# See .github/deploy-docs.sh for the versioning rules.
+#
+# One-time setup: Settings -> Pages -> Build and deployment -> Source: "Deploy from a branch",
+# Branch: gh-pages, folder: / (root). The branch is created by the first run of this workflow.
 on:
   push:
     branches: [main]
+    tags: ['dagster_delta-*.*.*']
   workflow_dispatch:
 
-permissions:
-  contents: read
-
-# Never cancel an in-progress deployment; queue the newest one instead.
+# Every run pushes to gh-pages: run them one at a time, in order, and never cancel a deployment.
 concurrency:
-  group: pages
+  group: gh-pages
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: build
+  deploy:
+    name: deploy
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -30,28 +36,16 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Configure Pages
-        uses: actions/configure-pages@v6
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # mike commits on top of the existing gh-pages branch; absent on the first run.
+          git fetch origin gh-pages --depth=1 && git branch gh-pages FETCH_HEAD || true
 
-      - name: Build documentation
+      # mike builds without --strict; fail here instead of publishing a broken site.
+      - name: Check documentation builds
         run: uv run --locked --only-group docs zensical build --clean --strict
 
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-
-  deploy:
-    name: deploy
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
+      - name: Deploy with mike
+        run: bash .github/deploy-docs.sh --push

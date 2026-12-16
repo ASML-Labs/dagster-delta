@@ -1,12 +1,12 @@
 # dagster-unity-catalog-polars
 
 [![PyPI](https://img.shields.io/pypi/v/dagster-unity-catalog-polars)](https://pypi.org/project/dagster-unity-catalog-polars/)
-[![Docs](https://img.shields.io/badge/docs-asml--labs.github.io-blue)](https://asml-labs.github.io/dagster-delta/unity-catalog/)
+[![Docs](https://img.shields.io/badge/docs-asml--labs.github.io-blue)](https://asml-labs.github.io/dagster-delta/latest/unity-catalog/)
 
 A read-only Dagster IO manager that loads Databricks Unity Catalog tables into Polars through a
 SQL warehouse.
 
-**📖 Documentation: https://asml-labs.github.io/dagster-delta/unity-catalog/**
+**📖 Documentation: https://asml-labs.github.io/dagster-delta/latest/unity-catalog/**
 
 ## Installation
 

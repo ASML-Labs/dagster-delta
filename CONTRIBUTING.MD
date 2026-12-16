@@ -26,7 +26,14 @@ The API reference is generated from docstrings, so write them in Google style wi
 - Build the site: ```make docs-build```
 
 When you change user-facing behaviour, update the relevant page under `docs/` in the same pull request.
-The site is published to GitHub Pages on every push to `main`.
+
+The site is versioned with [mike](https://github.com/squidfunk/mike) and published to GitHub Pages from the `gh-pages` branch:
+
+- every push to `main` updates the `dev` version;
+- every `dagster_delta-X.Y.Z` release tag deploys version `X.Y` and points `latest` (the default) at it.
+
+To preview the deployed versions with the version selector, fetch the branch and run mike's server:
+```git fetch <remote> gh-pages:gh-pages && uv run --group docs mike serve```
 
 
 ### Pull requests

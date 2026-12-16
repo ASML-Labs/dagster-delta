@@ -25,6 +25,7 @@ nav:
 
 theme:
   name: material
+  custom_dir: docs-overrides
   features:
     - content.code.copy
     - content.action.edit
@@ -44,6 +45,15 @@ theme:
         icon: material/brightness-4
         name: Switch to light mode
 
+# Versioned docs are deployed with mike (see .github/workflows/docs.yml). Each
+# dagster-delta minor release gets its own version (e.g. 0.6); `latest` points at the
+# newest release and `dev` tracks main.
+extra:
+  version:
+    provider: mike
+    default: latest
+    alias: true
+
 markdown_extensions:
   - admonition
   - attr_list
@@ -62,6 +72,8 @@ markdown_extensions:
 
 plugins:
   - search
+  - mike:
+      canonical_version: latest
   - mkdocstrings:
       default_handler: python
       handlers:
