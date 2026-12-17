@@ -329,5 +329,7 @@ def _time_window_where_clause(table_partition: TablePartitionDimension) -> str:
 
 
 def _static_where_clause(table_partition: TablePartitionDimension) -> str:
+    if not table_partition.partitions:
+        return "FALSE"
     partitions = ", ".join(f"'{partition}'" for partition in table_partition.partitions)
     return f"""{table_partition.partition_expr} in ({partitions})"""

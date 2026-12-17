@@ -106,7 +106,8 @@ class CustomDbIOManager(DbIOManager):
                             asset_partition_keys=context.asset_partition_keys,
                             asset_partitions_time_window=(
                                 context.asset_partitions_time_window
-                                if isinstance(
+                                if context.asset_partition_keys
+                                and isinstance(
                                     context.asset_partitions_def,
                                     TimeWindowPartitionsDefinition,
                                 )
