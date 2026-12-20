@@ -18,6 +18,9 @@ members = ["libraries/*"]
 [tool.uv.sources]
 dagster-delta = { workspace = true }
 dagster-unity-catalog-polars = { workspace = true }
+# Zensical-compatible fork of mike (versioned docs). Not published on PyPI, so it is pinned
+# to a commit; replace once Zensical ships native versioning.
+mike = { git = "https://github.com/squidfunk/mike.git", rev = "e9dd7df82f877eaadc2ee07047da36c45f6772ea" }
 
 [dependency-groups]
 dev = [
@@ -27,6 +30,11 @@ dev = [
     "pyright>=1.1.393,<2",
     "pytest>=8.3.4",
     "ruff>=0.9.5",
+]
+docs = [
+    "mike",
+    "mkdocstrings-python>=2.0.11",
+    "zensical>=0.1.6,<0.2",
 ]
 
 [tool.pyright]

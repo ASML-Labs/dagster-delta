@@ -27,6 +27,11 @@ keywords = [
 [project.optional-dependencies]
 polars = ["polars>=1.37.0,<3"]
 
+[project.urls]
+Documentation = "https://asml-labs.github.io/dagster-delta/"
+Repository = "https://github.com/ASML-Labs/dagster-delta"
+Issues = "https://github.com/ASML-Labs/dagster-delta/issues"
+
 [build-system]
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"

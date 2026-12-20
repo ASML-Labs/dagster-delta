@@ -26,7 +26,40 @@ def _string_literal(value: str) -> str:
 
 
 class DatabricksUnityCatalogInputManager(ConfigurableIOManager):
-    """This IOManager can read data from a unity catalog table through a sql warehouse"""
+    """Read-only IO manager that loads Unity Catalog tables into Polars through a SQL warehouse.
+
+    The table to read comes from the upstream asset's metadata (`catalog`, `schema`, `table`).
+    `columns` and `predicate` can be set on the upstream asset or on the input, with input
+    metadata taking precedence. Partitioned upstream assets also need `partition_expr`.
+
+    Examples:
+        ```python
+        import dagster as dg
+        import polars as pl
+        from dagster_unity_catalog_polars import DatabricksUnityCatalogInputManager
+
+        sales = dg.AssetSpec(
+            "sales",
+            metadata={"catalog": "main", "schema": "finance", "table": "sales"},
+        ).with_io_manager_key("unity_catalog")
+
+
+        @dg.asset
+        def report(sales: pl.LazyFrame) -> None: ...
+
+
+        defs = dg.Definitions(
+            assets=[sales, report],
+            resources={
+                "unity_catalog": DatabricksUnityCatalogInputManager(
+                    token_generator=get_token,
+                    server_hostname="adb-123456789.0.azuredatabricks.net",
+                    endpoint="/sql/1.0/warehouses/abc123",
+                ),
+            },
+        )
+        ```
+    """
 
     model_config = ConfigDict(
         extra="allow",
@@ -37,7 +70,8 @@ class DatabricksUnityCatalogInputManager(ConfigurableIOManager):
         """Initializes the UnityCatalogInputManager.
 
         Args:
-            token_generator (Callable): Non-cached token generator callable object, to be called when loading input
+            token_generator (Callable): Returns a valid Databricks access token. Called on every input load,
+                so it must not return a stale cached token
             server_hostname (str): The hostname of the databricks environment
             endpoint (str): The Databricks SQL warehouse endpoint to connect
         """

@@ -151,49 +151,43 @@ class _DeltaLakePolarsTypeHandler(DeltalakeBaseArrowTypeHandler[PolarsTypes]):  
 
 
 class DeltaLakePolarsIOManager(BaseDeltaLakeIOManager):
-    """Base class for an IO manager definition that reads inputs from and writes outputs to Delta Lake.
+    """IO manager that reads and writes Delta tables as Polars DataFrames or LazyFrames.
+
+    Assets can return `pl.DataFrame`, `pl.LazyFrame` or any Arrow type supported by
+    `DeltaLakePyarrowIOManager`. A returned `LazyFrame` is executed with Polars' streaming engine
+    and streamed into the Delta writer without being collected first. Inputs are loaded as the
+    annotated type: annotate with `pl.LazyFrame` to get a lazy scan, and inputs without an
+    annotation are loaded as `pl.DataFrame`.
+
+    Requires the `polars` extra: `pip install "dagster-delta[polars]"`.
 
     Examples:
-        .. code-block:: python
+        ```python
+        import dagster as dg
+        import polars as pl
+        from dagster_delta import DeltaLakePolarsIOManager, S3Config
 
-            from dagster_delta import DeltaLakePolarsIOManager
 
-            @asset(
-                key_prefix=["my_schema"]  # will be used as the schema (parent folder) in Delta Lake
-            )
-            def my_table() -> pl.DataFrame:  # the name of the asset will be the table name
-                ...
+        @dg.asset(key_prefix=["my_schema"])  # stored at <root_uri>/my_schema/my_table
+        def my_table() -> pl.DataFrame: ...
 
-            defs = Definitions(
-                assets=[my_table],
-                resources={"io_manager": DeltaLakePolarsIOManager()}
-            )
 
-    If you do not provide a schema, Dagster will determine a schema based on the assets and ops using
-    the I/O Manager. For assets, the schema will be determined from the asset key, as in the above example.
-    For ops, the schema can be specified by including a "schema" entry in output metadata. If none
-    of these is provided, the schema will default to "public".
-
-    .. code-block:: python
-
-        @op(
-            out={"my_table": Out(metadata={"schema": "my_schema"})}
-        )
-        def make_my_table() -> pl.DataFrame:
+        @dg.asset(ins={"my_table": dg.AssetIn(metadata={"columns": ["a"]})})
+        def my_table_a(my_table: pl.LazyFrame) -> pl.LazyFrame:
+            # `my_table` only contains column "a"
             ...
 
-    To only use specific columns of a table as input to a downstream op or asset, add the metadata "columns" to the
-    In or AssetIn.
 
-    .. code-block:: python
-
-        @asset(
-            ins={"my_table": AssetIn("my_table", metadata={"columns": ["a"]})}
+        defs = dg.Definitions(
+            assets=[my_table, my_table_a],
+            resources={
+                "io_manager": DeltaLakePolarsIOManager(
+                    root_uri="s3://bucket/lake",
+                    storage_options=S3Config(region="eu-west-1"),
+                ),
+            },
         )
-        def my_table_a(my_table: pl.DataFrame):
-            # my_table will just contain the data from column "a"
-            ...
-
+        ```
     """
 
     @staticmethod

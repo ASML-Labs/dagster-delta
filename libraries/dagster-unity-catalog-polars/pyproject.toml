@@ -26,6 +26,11 @@ classifiers = [
 ]
 keywords = ["dagster", "polars", "io manager", "databricks", "unity catalog"]
 
+[project.urls]
+Documentation = "https://asml-labs.github.io/dagster-delta/latest/unity-catalog/"
+Repository = "https://github.com/ASML-Labs/dagster-delta"
+Issues = "https://github.com/ASML-Labs/dagster-delta/issues"
+
 [build-system]
 requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"

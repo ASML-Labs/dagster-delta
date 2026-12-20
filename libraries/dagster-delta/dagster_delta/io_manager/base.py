@@ -78,10 +78,13 @@ class WriteMode(StrEnum):
 
 
 class SchemaMode(StrEnum):
-    """Deltalake schema mode"""
+    """Deltalake schema mode."""
 
     overwrite = "overwrite"
+    """Replace the table schema with the schema of the written data."""
+
     merge = "merge"
+    """Merge the schema of the written data into the table schema, adding new columns."""
 
 
 class _DeltaTableIOManagerResourceConfig(TypedDict):
@@ -98,104 +101,97 @@ class _DeltaTableIOManagerResourceConfig(TypedDict):
 
 
 class BaseDeltaLakeIOManager(ConfigurableIOManagerFactory):
-    """Base class for an IO manager definition that reads inputs from and writes outputs to Delta Lake.
+    """Base class for IO managers that read inputs from and write outputs to Delta Lake.
 
-    Examples:
+    Use one of the concrete subclasses, `DeltaLakePolarsIOManager` or
+    `DeltaLakePyarrowIOManager`. To support other dataframe types, subclass this one and implement
+    `type_handlers`:
+
     ```python
+    from collections.abc import Sequence
+
+    from dagster._core.storage.db_io_manager import DbTypeHandler
     from dagster_delta import BaseDeltaLakeIOManager
     from dagster_delta.io_manager.arrow import _DeltaLakePyArrowTypeHandler
+
 
     class MyDeltaLakeIOManager(BaseDeltaLakeIOManager):
         @staticmethod
         def type_handlers() -> Sequence[DbTypeHandler]:
             return [_DeltaLakePyArrowTypeHandler()]
-
-    @asset(
-        key_prefix=["my_schema"]  # will be used as the schema (parent folder) in Delta Lake
-    )
-    def my_table() -> pa.Table:  # the name of the asset will be the table name
-        ...
-
-    defs = Definitions(
-        assets=[my_table],
-        resources={"io_manager": MyDeltaLakeIOManager()}
-    )
     ```
 
-    If you do not provide a schema, Dagster will determine a schema based on the assets and ops using
-    the I/O Manager. For assets, the schema will be determined from the asset key, as in the above example.
-    For ops, the schema can be specified by including a "schema" entry in output metadata. If none
-    of these is provided, the schema will default to "public".
+    Tables are stored at `<root_uri>/<schema>/<table>`. The table is named after the asset, and
+    the schema comes from (in order) the `schema` output metadata, the `schema` config of the IO
+    manager, the asset key prefix, or `"public"`.
 
-    ```python
-
-    @op(
-        out={"my_table": Out(metadata={"schema": "my_schema"})}
-    )
-    def make_my_table() -> pa.Table:
-        ...
-    ```
-
-    To only use specific columns of a table as input to a downstream op or asset, add the metadata "columns" to the
-    In or AssetIn.
-
-    ```python
-        @asset(
-            ins={"my_table": AssetIn("my_table", metadata={"columns": ["a"]})}
-        )
-        def my_table_a(my_table: pa.Table:
-            # my_table will just contain the data from column "a"
-            ...
-    ```
+    Most write options can be overridden per asset through definition or runtime metadata; see
+    the [Metadata overrides](../guide/metadata.md) guide.
     """
 
     root_uri: str = Field(description="Storage location where Delta tables are stored.")
+    """Storage location where Delta tables are stored, e.g. `s3://bucket/lake`."""
+
     mode: WriteMode = Field(  # type: ignore
         default=WriteMode.overwrite.value,
         description="The write mode passed to save the output.",
     )
+    """Default write mode. Can be overridden with the `mode` metadata key."""
+
     schema_mode: SchemaMode | None = Field(
         default=None,
         description="If set to 'overwrite', allows replacing the schema of the table. Set to 'merge' to merge with existing schema.",
     )
+    """`overwrite` replaces the table schema; `merge` adds new columns to it."""
 
     merge_config: MergeConfig | None = Field(
         default=None,
         description="Additional configuration for the MERGE operation.",
     )
+    """Configuration of the MERGE operation. Required when the write mode is `merge`."""
 
     storage_options: Union[AzureConfig, S3Config, LocalConfig, GcsConfig] = Field(  # noqa
         discriminator="provider",
         description="Configuration for accessing storage location.",
     )
+    """Object store and credentials used to access `root_uri`."""
 
     client_options: ClientConfig | None = Field(
         default=None,
         description="Additional configuration passed to http client.",
     )
+    """HTTP client configuration (timeouts, retries, proxy, ...)."""
 
     table_config: dict[str, str] | None = Field(
         default=None,
         description="Additional config and metadata added to table on creation.",
     )
+    """Delta table properties set when a table is created, e.g. `{"delta.enableChangeDataFeed": "true"}`."""
 
     schema_: str | None = Field(
         default=None,
         alias="schema",
         description="Name of the schema to use.",
     )  # schema is a reserved word for pydantic
+    """Schema (folder) for all tables, overriding the asset key prefix. Set it as `schema=...`."""
+
     writer_properties: dict[str, str] | None = Field(
         default=None,
         description="Writer properties passed to the rust engine writer.",
     )
+    """Parquet writer properties passed to `deltalake.WriterProperties`, e.g. `{"compression": "ZSTD"}`."""
+
     commit_properties: dict[str, Any] | None = Field(
         default=None,
         description="Commit properties, Controls the behaviour of the commit.",
     )
+    """Commit properties passed to `deltalake.CommitProperties`, e.g. `{"custom_metadata": {...}}`."""
+
     parquet_read_options: dict[str, Any] | None = Field(
         default=None,
         description="Deprecated: ignored since deltalake>=1.0.0 removed PyArrow dataset reads.",
     )
+    """Deprecated and ignored since `deltalake>=1.0.0`."""
 
     @model_validator(mode="after")
     def _warn_deprecated_parquet_read_options(self) -> "BaseDeltaLakeIOManager":

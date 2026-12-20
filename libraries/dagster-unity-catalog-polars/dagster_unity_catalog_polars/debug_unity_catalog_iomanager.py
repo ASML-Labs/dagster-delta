@@ -6,7 +6,10 @@ from .unity_catalog_iomanager import DatabricksUnityCatalogInputManager
 
 
 class DebugDatabricksUnityCatalogInputManager(DatabricksUnityCatalogInputManager):
-    """Overwrites the UnityCatalogInputManager such that it adds a LIMIT clause to the original query."""
+    """`DatabricksUnityCatalogInputManager` that appends `LIMIT <limit>` to every query.
+
+    Useful in local or development environments to avoid loading full tables.
+    """
 
     def __init__(
         self,
@@ -18,7 +21,8 @@ class DebugDatabricksUnityCatalogInputManager(DatabricksUnityCatalogInputManager
         """Initializes the UnityCatalogInputManager.
 
         Args:
-            token_generator (Callable): Non-cached token generator callable object, to be called when loading input
+            token_generator (Callable): Returns a valid Databricks access token. Called on every input load,
+                so it must not return a stale cached token
             server_hostname (str): The hostname of the databricks environment
             endpoint (str): The Databricks SQL warehouse endpoint to connect
             limit (int): Maximum number of rows to grab
