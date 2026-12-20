@@ -66,6 +66,8 @@ between assets that are partitioned differently. For example:
 - A weekly asset reading a daily asset receives the seven days of the week, as a single range
   filter.
 - An unpartitioned asset reading a partitioned asset receives the whole table.
+- If a partition mapping resolves to no upstream partitions, the input is empty (0 rows). It
+  never falls back to reading the whole table.
 
 ```python
 @dg.asset(
