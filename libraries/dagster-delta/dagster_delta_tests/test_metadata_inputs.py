@@ -17,7 +17,7 @@ from dagster import (
     op,
 )
 from dagster._core.storage.db_io_manager import TableSlice
-from deltalake import DeltaTable
+from deltalake import DeltaTable, write_deltalake
 
 import dagster_delta._handler.base as handler_base
 from dagster_delta import DeltaLakePyarrowIOManager, LocalConfig
@@ -366,3 +366,71 @@ def test_pyarrow_io_manager_table_version_input(io_manager):
     )
     assert res.success
     assert res.asset_value("downstream_v0")["v"].to_pylist() == [10]
+
+
+def test_write_deltalake_reuses_existing_deltatable(tmp_path, monkeypatch):
+    table_path = os.path.join(tmp_path, "public/reused_table")
+    write_deltalake(table_path, pa.Table.from_pydict({"a": [1, 2]}))
+
+    opened_tables: list[DeltaTable] = []
+    dt_storage_options: list[object] = []
+    write_calls: list[dict[str, object]] = []
+    real_delta_table = DeltaTable
+    real_write_deltalake = write_deltalake
+
+    def spy_delta_table(table_uri: str, *args, **kwargs) -> DeltaTable:
+        dt_storage_options.append(kwargs.get("storage_options"))
+        dt = real_delta_table(table_uri, *args, **kwargs)
+        opened_tables.append(dt)
+        return dt
+
+    def spy_write_deltalake(*args, **kwargs) -> None:
+        write_calls.append(kwargs)
+        real_write_deltalake(*args, **kwargs)
+
+    monkeypatch.setattr(handler_base, "DeltaTable", spy_delta_table)
+    monkeypatch.setattr(handler_base, "write_deltalake", spy_write_deltalake)
+
+    @asset
+    def reused_table() -> pa.Table:
+        return pa.Table.from_pydict({"a": [3, 4]})
+
+    @asset
+    def new_table() -> pa.Table:
+        return pa.Table.from_pydict({"a": [10, 20]})
+
+    io_manager = DeltaLakePyarrowIOManager(
+        root_uri=str(tmp_path),
+        storage_options=LocalConfig(),
+    )
+
+    # Existing table: opens DeltaTable once, passes that instance without storage_options
+    res = materialize([reused_table], resources={"io_manager": io_manager})
+    assert res.success
+    assert len(opened_tables) == 1
+    assert dt_storage_options == [{}]
+    assert len(write_calls) == 1
+    assert write_calls[0]["table_or_uri"] is opened_tables[0]
+    assert "storage_options" not in write_calls[0]
+
+    mat_events = res.asset_materializations_for_node("reused_table")
+    assert len(mat_events) == 1
+    assert mat_events[0].metadata["table_version"].value == 1
+    assert sorted(
+        DeltaTable(table_path).to_pyarrow_table(**TO_PYARROW_KWARGS)["a"].to_pylist()
+    ) == [
+        3,
+        4,
+    ]
+
+    # First write (TableNotFoundError fallback): writes to URI with storage_options, then loads v0
+    opened_tables.clear()
+    write_calls.clear()
+    res_new = materialize([new_table], resources={"io_manager": io_manager})
+    assert res_new.success
+    assert len(write_calls) == 1
+    assert isinstance(write_calls[0]["table_or_uri"], str)
+    assert "storage_options" in write_calls[0]
+    assert len(opened_tables) == 1
+    new_mat_events = res_new.asset_materializations_for_node("new_table")
+    assert new_mat_events[0].metadata["table_version"].value == 0

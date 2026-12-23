@@ -37,8 +37,11 @@ annotating an input as `pl.LazyFrame` gives you a lazy scan of the Delta table.
 
 !!! tip "Lazy, streaming writes"
     When an asset returns a `pl.LazyFrame`, the Polars IO manager runs it with Polars'
-    streaming engine and sends the record batches straight to the Delta writer. Data larger than
-    memory can be written this way without ever being collected.
+    streaming engine (`maintain_order=False` by default) and sends the record batches straight to
+    the Delta writer. Data larger than memory can be written this way without ever being
+    collected. Because parallel streaming morsels are written as they complete, row order is not
+    guaranteed unless you set `metadata={"maintain_order": True}` on the asset (or return a
+    collected `pl.DataFrame`).
 
 ## A first pipeline
 

@@ -85,10 +85,12 @@ class _DeltaLakePyArrowTypeHandler(DeltalakeBaseArrowTypeHandler[ArrowTypes]):  
                 return data.read_all()
         return data
 
-    def to_arrow(
+    def to_arrow(  # noqa: D102
         self,
         obj: ArrowStreamExportable | ArrowArrayExportable,
-    ) -> ArrowStreamExportable:  # noqa: D102
+        *,
+        maintain_order: bool = False,  # noqa: ARG002
+    ) -> ArrowStreamExportable:
         return RecordBatchReader.from_arrow(obj)
 
     def get_output_stats(self, obj: ArrowTypes) -> dict[str, dg.MetadataValue]:  # noqa: ARG002 # type: ignore

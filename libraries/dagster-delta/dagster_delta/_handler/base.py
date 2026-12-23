@@ -57,7 +57,7 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
         pass
 
     @abstractmethod
-    def to_arrow(self, obj: T) -> RecordBatchReader:  # type: ignore
+    def to_arrow(self, obj: T, *, maintain_order: bool = False) -> RecordBatchReader:  # type: ignore
         """Abstract method to convert type to arrow"""
         pass
 
@@ -123,6 +123,7 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
                 "writer_properties",
                 "commit_properties",
                 "table_configuration",
+                "maintain_order",
             ],
         )
 
@@ -135,6 +136,7 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
         )
         writer_properties_from_metadata = keys_from_metadata.get("writer_properties", None)
         commit_properties_from_metadata = keys_from_metadata.get("commit_properties", None)
+        maintain_order = bool(keys_from_metadata.get("maintain_order"))
 
         additional_table_config = keys_from_metadata.get("table_configuration") or {}
         if connection.table_config is not None:
@@ -144,7 +146,7 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
         resource_config = context.resource_config or {}
         object_stats = self.get_output_stats(obj)
 
-        data = self.to_arrow(obj=obj)
+        data = self.to_arrow(obj=obj, maintain_order=maintain_order)
         delta_schema = Schema.from_arrow(_convert_arro3_schema_to_delta(data.schema))
         resource_config = cast(_DeltaTableIOManagerResourceConfig, context.resource_config)
         main_save_mode = resource_config.get("mode")
@@ -200,19 +202,37 @@ class DeltalakeBaseArrowTypeHandler(DbTypeHandler[T], Generic[T]):  # noqa: UP04
         if main_save_mode not in ["merge", "create_or_replace", "replace_table_with_data"]:
             if predicate is not None:
                 logger.debug("Using explicit partition predicate: \n%s", predicate)
-            write_deltalake(
-                table_or_uri=connection.table_uri,
-                data=data,  # type: ignore[reportArgumentType]
-                storage_options=connection.storage_options,
-                mode=main_save_mode,  # type: ignore[reportArgumentType]
-                predicate=predicate,
-                partition_by=partition_columns,
-                schema_mode=schema_mode,  # type: ignore[reportArgumentType]
-                configuration=table_config,
-                writer_properties=writer_properties,  # type: ignore[reportArgumentType]
-                commit_properties=commit_properties,
-            )
-            dt = DeltaTable(connection.table_uri, storage_options=connection.storage_options)
+            # Reuse an existing DeltaTable across write_deltalake so its state updates in
+            # place without a second _delta_log replay (trades one extra lookup on initial
+            # table creation for halving log replays on every subsequent write).
+            try:
+                dt = DeltaTable(connection.table_uri, storage_options=connection.storage_options)
+            except TableNotFoundError:
+                write_deltalake(
+                    table_or_uri=connection.table_uri,
+                    data=data,  # type: ignore[reportArgumentType]
+                    storage_options=connection.storage_options,
+                    mode=main_save_mode,  # type: ignore[reportArgumentType]
+                    predicate=predicate,
+                    partition_by=partition_columns,
+                    schema_mode=schema_mode,  # type: ignore[reportArgumentType]
+                    configuration=table_config,
+                    writer_properties=writer_properties,  # type: ignore[reportArgumentType]
+                    commit_properties=commit_properties,
+                )
+                dt = DeltaTable(connection.table_uri, storage_options=connection.storage_options)
+            else:
+                write_deltalake(
+                    table_or_uri=dt,
+                    data=data,  # type: ignore[reportArgumentType]
+                    mode=main_save_mode,  # type: ignore[reportArgumentType]
+                    predicate=predicate,
+                    partition_by=partition_columns,
+                    schema_mode=schema_mode,  # type: ignore[reportArgumentType]
+                    configuration=table_config,
+                    writer_properties=writer_properties,  # type: ignore[reportArgumentType]
+                    commit_properties=commit_properties,
+                )
         elif main_save_mode == "create_or_replace":
             row_count = _get_row_count(obj)
             if row_count is not None and row_count > 0:

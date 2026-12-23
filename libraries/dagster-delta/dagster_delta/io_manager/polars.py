@@ -46,17 +46,21 @@ class _DeltaLakePolarsTypeHandler(DeltalakeBaseArrowTypeHandler[PolarsTypes]):  
     ) -> PolarsTypes:
         raise NotImplementedError
 
-    def to_arrow(self, obj: PolarsTypes) -> RecordBatchReader:  # noqa: D102
+    def to_arrow(self, obj: PolarsTypes, *, maintain_order: bool = False) -> RecordBatchReader:  # noqa: D102
         if isinstance(obj, pl.DataFrame):
             logger.debug("shape of dataframe: %s", obj.shape)
-            obj = obj.lazy()
-        elif logger.isEnabledFor(logging.DEBUG):
+            return RecordBatchReader.from_arrow(obj)
+
+        if logger.isEnabledFor(logging.DEBUG):
             logger.debug("schema of lazyframe: %s", obj.collect_schema())
 
         ldf = obj._ldf.with_optimizations(DEFAULT_QUERY_OPT_FLAGS._pyoptflags)  # type: ignore[reportAttributeAccessIssue]
+        # Delta tables are logically unordered; disabling order preservation by default
+        # avoids cross-morsel synchronization in Polars' streaming engine unless opted in
+        # via asset metadata (`maintain_order: True`).
         stream = ldf.collect_batches(
             engine="streaming",
-            maintain_order=True,
+            maintain_order=maintain_order,
             chunk_size=None,
             lazy=True,
         )
@@ -155,9 +159,11 @@ class DeltaLakePolarsIOManager(BaseDeltaLakeIOManager):
 
     Assets can return `pl.DataFrame`, `pl.LazyFrame` or any Arrow type supported by
     `DeltaLakePyarrowIOManager`. A returned `LazyFrame` is executed with Polars' streaming engine
-    and streamed into the Delta writer without being collected first. Inputs are loaded as the
-    annotated type: annotate with `pl.LazyFrame` to get a lazy scan, and inputs without an
-    annotation are loaded as `pl.DataFrame`.
+    (`maintain_order=False` by default) and streamed into the Delta writer without being collected
+    first; set `metadata={"maintain_order": True}` on the asset (or return a collected
+    `pl.DataFrame`) if deterministic row ordering is required. Inputs are loaded as the annotated
+    type: annotate with `pl.LazyFrame` to get a lazy scan, and inputs without an annotation are
+    loaded as `pl.DataFrame`.
 
     Requires the `polars` extra: `pip install "dagster-delta[polars]"`.
 

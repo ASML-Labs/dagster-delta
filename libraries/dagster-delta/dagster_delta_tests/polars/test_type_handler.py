@@ -23,6 +23,7 @@ from deltalake import DeltaTable, QueryBuilder
 
 from dagster_delta import DeltaLakePolarsIOManager, LocalConfig, WriteMode
 from dagster_delta.io_manager.base import DELTA_DATE_FORMAT
+from dagster_delta.io_manager.polars import _DeltaLakePolarsTypeHandler
 from dagster_delta_tests._compat import TO_PYARROW_KWARGS
 
 
@@ -560,3 +561,127 @@ def test_lazyframe_streams_without_eager_collect(tmp_path, io_manager, monkeypat
     dt = DeltaTable(os.path.join(tmp_path, "my_schema/b_plus_one_lazy"))
     out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
     assert sorted(out_df["a"].to_pylist()) == [2, 3, 4]
+
+
+def test_dataframe_to_arrow_bypasses_lazy_streaming(tmp_path, io_manager, monkeypatch):
+    # Construct test DataFrames before monkeypatching pl.DataFrame.lazy, since Polars'
+    # Series/Datetime constructor uses DataFrame.lazy() internally.
+    empty_df = pl.DataFrame(schema={"a": pl.Int64, "b": pl.Utf8})
+    chunked_df = pl.concat(
+        [
+            pl.DataFrame(
+                {
+                    "u": pl.Series([1], dtype=pl.UInt64),
+                    "ts": pl.Series([datetime(2025, 1, 1)], dtype=pl.Datetime("us", "UTC")),
+                    "cat": pl.Series(["x"], dtype=pl.Categorical),
+                    "lst": [[1, 2]],
+                    "st": [{"k": 1}],
+                },
+            ),
+            pl.DataFrame(
+                {
+                    "u": pl.Series([2], dtype=pl.UInt64),
+                    "ts": pl.Series([datetime(2025, 1, 2)], dtype=pl.Datetime("us", "UTC")),
+                    "cat": pl.Series(["y"], dtype=pl.Categorical),
+                    "lst": [[3]],
+                    "st": [{"k": 2}],
+                },
+            ),
+        ],
+        rechunk=False,
+    )
+
+    def fail_lazy(*_args, **_kwargs):
+        raise AssertionError("DataFrame.lazy should not be called for eager DataFrame writes")
+
+    monkeypatch.setattr(pl.DataFrame, "lazy", fail_lazy)
+
+    res = materialize([b_df], resources={"io_manager": io_manager})
+    assert res.success
+
+    dt = DeltaTable(os.path.join(tmp_path, "my_schema/b_df"))
+    out_df = dt.to_pyarrow_table(**TO_PYARROW_KWARGS)
+    assert sorted(out_df["a"].to_pylist()) == [1, 2, 3]
+
+    handler = _DeltaLakePolarsTypeHandler()
+
+    empty_table = handler.to_arrow(empty_df).read_all()
+    assert empty_table.num_rows == 0
+    assert empty_table.column_names == ["a", "b"]
+
+    chunked_table = handler.to_arrow(chunked_df).read_all()
+    assert chunked_table.num_rows == 2
+    assert chunked_table["u"].to_pylist() == [1, 2]
+
+
+@pytest.mark.parametrize(
+    ("definition_metadata", "runtime_metadata", "expected_maintain_order"),
+    [
+        (None, None, False),
+        ({"maintain_order": True}, None, True),
+        ({"maintain_order": True}, {"maintain_order": False}, False),
+        (None, {"maintain_order": True}, True),
+    ],
+)
+def test_lazyframe_streams_maintain_order_metadata(
+    tmp_path,
+    io_manager,
+    monkeypatch,
+    definition_metadata: dict[str, object] | None,
+    runtime_metadata: dict[str, object] | None,
+    expected_maintain_order: bool,
+):
+    captured_maintain_order: list[bool] = []
+    real_to_arrow = _DeltaLakePolarsTypeHandler.to_arrow
+
+    def spy_to_arrow(self, obj, *, maintain_order: bool = False):  # noqa: ANN202
+        captured_maintain_order.append(maintain_order)
+        return real_to_arrow(self, obj, maintain_order=maintain_order)
+
+    monkeypatch.setattr(_DeltaLakePolarsTypeHandler, "to_arrow", spy_to_arrow)
+
+    @asset(metadata=definition_metadata)
+    def lazy_ordered(context: AssetExecutionContext) -> pl.LazyFrame:
+        if runtime_metadata is not None:
+            context.add_output_metadata(runtime_metadata)
+        return pl.LazyFrame({"a": [1, 2, 3]})
+
+    res = materialize([lazy_ordered], resources={"io_manager": io_manager})
+    assert res.success
+    assert captured_maintain_order == [expected_maintain_order]
+
+    dt = DeltaTable(os.path.join(tmp_path, "public/lazy_ordered"))
+    assert sorted(dt.to_pyarrow_table(**TO_PYARROW_KWARGS)["a"].to_pylist()) == [1, 2, 3]
+
+    # Verify maintain_order is forwarded to Polars' streaming collect_batches
+    lf = pl.LazyFrame({"a": [1, 2, 3]})
+    captured_kwargs: dict[str, object] = {}
+
+    class _SpyLdf:
+        def __init__(self, inner) -> None:
+            self._inner = inner
+
+        def with_optimizations(self, optflags):  # noqa: ANN202
+            return _SpyLdf(self._inner.with_optimizations(optflags))
+
+        def collect_batches(self, **kwargs):  # noqa: ANN202
+            captured_kwargs.update(kwargs)
+            return self._inner.collect_batches(**kwargs)
+
+    class _FakeLazyFrame:
+        def __init__(self, real_lf: pl.LazyFrame) -> None:
+            self._ldf = _SpyLdf(real_lf._ldf)
+            self._real_lf = real_lf
+
+        def collect_schema(self):  # noqa: ANN202
+            return self._real_lf.collect_schema()
+
+    reader = real_to_arrow(
+        _DeltaLakePolarsTypeHandler(),
+        _FakeLazyFrame(lf),  # type: ignore[arg-type]
+        maintain_order=expected_maintain_order,
+    )
+    assert captured_kwargs["engine"] == "streaming"
+    assert captured_kwargs["maintain_order"] is expected_maintain_order
+    assert captured_kwargs["lazy"] is True
+    assert sorted(reader.read_all()["a"].to_pylist()) == [1, 2, 3]

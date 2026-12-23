@@ -32,6 +32,7 @@ def my_asset(context: dg.AssetExecutionContext) -> pl.DataFrame:
 | `merge_predicate` | `merge_config.predicate` | `"s.id = t.id"` |
 | `merge_operations_config` | `merge_config.merge_operations_config` | `MergeOperationsConfig(...).model_dump()` |
 | `table_configuration` | Merged into `table_config` (metadata wins on conflicts) | `{"delta.enableChangeDataFeed": "true"}` |
+| `maintain_order` | Preserves row order when streaming a Polars `LazyFrame` (`False` by default; `DeltaLakePolarsIOManager` only) | `True` |
 
 The following keys are read from definition metadata only:
 
