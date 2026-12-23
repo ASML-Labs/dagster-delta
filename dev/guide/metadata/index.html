@@ -996,6 +996,11 @@
 <td>Merged into <code>table_config</code> (metadata wins on conflicts)</td>
 <td><code>{"delta.enableChangeDataFeed": "true"}</code></td>
 </tr>
+<tr>
+<td><code>maintain_order</code></td>
+<td>Preserves row order when streaming a Polars <code>LazyFrame</code> (<code>False</code> by default; <code>DeltaLakePolarsIOManager</code> only)</td>
+<td><code>True</code></td>
+</tr>
 </tbody>
 </table>
 <p>The following keys are read from definition metadata only:</p>

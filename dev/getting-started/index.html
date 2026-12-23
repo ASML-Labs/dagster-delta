@@ -1014,8 +1014,11 @@ annotating an input as <code>pl.LazyFrame</code> gives you a lazy scan of the De
 <div class="admonition tip">
 <p class="admonition-title">Lazy, streaming writes</p>
 <p>When an asset returns a <code>pl.LazyFrame</code>, the Polars IO manager runs it with Polars'
-streaming engine and sends the record batches straight to the Delta writer. Data larger than
-memory can be written this way without ever being collected.</p>
+streaming engine (<code>maintain_order=False</code> by default) and sends the record batches straight to
+the Delta writer. Data larger than memory can be written this way without ever being
+collected. Because parallel streaming morsels are written as they complete, row order is not
+guaranteed unless you set <code>metadata={"maintain_order": True}</code> on the asset (or return a
+collected <code>pl.DataFrame</code>).</p>
 </div>
 <h2 id="a-first-pipeline">A first pipeline<a class="headerlink" href="#a-first-pipeline" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">dagster</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dg</span>

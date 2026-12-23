@@ -4619,9 +4619,11 @@
         <p>IO manager that reads and writes Delta tables as Polars DataFrames or LazyFrames.</p>
 <p>Assets can return <code>pl.DataFrame</code>, <code>pl.LazyFrame</code> or any Arrow type supported by
 <code>DeltaLakePyarrowIOManager</code>. A returned <code>LazyFrame</code> is executed with Polars' streaming engine
-and streamed into the Delta writer without being collected first. Inputs are loaded as the
-annotated type: annotate with <code>pl.LazyFrame</code> to get a lazy scan, and inputs without an
-annotation are loaded as <code>pl.DataFrame</code>.</p>
+(<code>maintain_order=False</code> by default) and streamed into the Delta writer without being collected
+first; set <code>metadata={"maintain_order": True}</code> on the asset (or return a collected
+<code>pl.DataFrame</code>) if deterministic row ordering is required. Inputs are loaded as the annotated
+type: annotate with <code>pl.LazyFrame</code> to get a lazy scan, and inputs without an annotation are
+loaded as <code>pl.DataFrame</code>.</p>
 <p>Requires the <code>polars</code> extra: <code>pip install "dagster-delta[polars]"</code>.</p>
 
 
