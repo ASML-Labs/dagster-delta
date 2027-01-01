@@ -135,6 +135,10 @@ class DatabricksUnityCatalogInputManager(ConfigurableIOManager):
                 partition_predicate = (
                     f"`{metadata['partition_expr']}` = {_string_literal(partitions[0])}"
                 )
+            else:
+                # A partitioned input whose partition mapping resolved to 0 partitions must
+                # return 0 rows rather than falling through to an unfiltered full-table scan.
+                partition_predicate = "FALSE"
         if table is None:
             raise Exception("table not present in metadata")
         if schema is None:

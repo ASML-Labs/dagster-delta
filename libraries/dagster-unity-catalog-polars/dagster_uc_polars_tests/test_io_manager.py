@@ -3,12 +3,18 @@ from __future__ import annotations
 import polars as pl
 import pytest
 from dagster import (
+    AssetIn,
     AssetKey,
+    AssetSpec,
+    DailyPartitionsDefinition,
     InputContext,
     PartitionKeyRange,
     StaticPartitionsDefinition,
+    TimeWindowPartitionMapping,
+    asset,
     build_input_context,
     build_output_context,
+    materialize,
 )
 from dagster._core.types.dagster_type import resolve_dagster_type
 from polars.testing import assert_frame_equal
@@ -146,6 +152,40 @@ def test_load_input_multiple_partitions(manager, mock_read) -> None:
     # partition key order is not guaranteed
     values = query[len(prefix) : -2].split(", ")
     assert sorted(values) == ["'a'", "'b'", "'c'"]
+
+
+@pytest.mark.parametrize(
+    ("metadata", "where"),
+    [(None, "FALSE"), ({"predicate": "a > 1 OR b = 2"}, "(a > 1 OR b = 2) AND (FALSE)")],
+)
+def test_load_input_empty_partition_mapping(manager, mock_read, metadata, where) -> None:
+    partitions_def = DailyPartitionsDefinition(start_date="2024-01-01")
+    upstream = AssetSpec(
+        "upstream",
+        partitions_def=partitions_def,
+        metadata={**UPSTREAM_METADATA, "partition_expr": "day"},
+    ).with_io_manager_key("uc")
+    previous_day = TimeWindowPartitionMapping(
+        start_offset=-1,
+        end_offset=-1,
+        allow_nonexistent_upstream_partitions=True,
+    )
+
+    @asset(
+        partitions_def=partitions_def,
+        ins={"upstream": AssetIn(partition_mapping=previous_day, metadata=metadata)},
+    )
+    def downstream(upstream: pl.DataFrame) -> None: ...
+
+    # The first partition has no previous day, so no upstream partitions are selected.
+    result = materialize(
+        [upstream, downstream],
+        selection=[downstream],
+        partition_key="2024-01-01",
+        resources={"uc": manager},
+    )
+    assert result.success
+    assert mock_read.last_query == f"SELECT * FROM `cat`.`sch`.`tbl` WHERE {where}"
 
 
 @pytest.mark.parametrize("missing", ["catalog", "schema", "table"])

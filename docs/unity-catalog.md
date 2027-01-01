@@ -106,6 +106,7 @@ sales = dg.AssetSpec(
 
 Partition keys are compared as **string literals**: `` `region` = 'eu' `` or
 `` `region` IN ('eu', 'us') ``, combined with any `predicate` using `AND`.
+If the partition mapping gives no upstream partitions, the filter is `FALSE` and the input has no rows.
 
 ## Debugging with a row limit
 
